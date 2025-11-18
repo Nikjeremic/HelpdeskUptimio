@@ -1,0 +1,13 @@
+RewriteEngine On
+
+# Serve static files from frontend
+RewriteCond %{REQUEST_FILENAME} -f
+RewriteRule ^(.*)$ /helpdesk-frontend/$1 [L]
+
+# API routes go to backend
+RewriteCond %{REQUEST_URI} ^/api/
+RewriteRule ^api/(.*)$ /helpdesk-backend/dist/server.js [L]
+
+# All other requests go to React app
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^(.*)$ /helpdesk-frontend/index.html [L]

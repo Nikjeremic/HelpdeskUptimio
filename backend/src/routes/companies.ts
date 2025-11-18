@@ -1,0 +1,36 @@
+import express from 'express';
+import { 
+  getCompanies, 
+  getCompany, 
+  createCompany, 
+  updateCompany, 
+  deleteCompany, 
+  getCompanyStats 
+} from '../controllers/companyController';
+import { protect, authorize } from '../middleware/auth';
+import { UserRole } from '../types';
+
+const router = express.Router();
+
+// All routes are protected
+router.use(protect);
+
+// Get all companies (CLIENT_ADMIN vidi samo svoju, SUPER_ADMIN vidi sve)
+router.get('/', authorize(UserRole.CLIENT_ADMIN, UserRole.SUPER_ADMIN), getCompanies);
+
+// Get single company (only super admins)
+router.get('/:id', authorize(UserRole.SUPER_ADMIN), getCompany);
+
+// Create new company (only super admins)
+router.post('/', authorize(UserRole.SUPER_ADMIN), createCompany);
+
+// Update company (only super admins)
+router.put('/:id', authorize(UserRole.SUPER_ADMIN), updateCompany);
+
+// Delete company (only super admins)
+router.delete('/:id', authorize(UserRole.SUPER_ADMIN), deleteCompany);
+
+// Get company statistics (only super admins)
+router.get('/:id/stats', authorize(UserRole.SUPER_ADMIN), getCompanyStats);
+
+export default router;
