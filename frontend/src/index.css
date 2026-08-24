@@ -1,0 +1,476 @@
+/* Import Google Fonts */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+@import './ui.css';
+
+:root {
+  --brand-primary: #10b981;
+  --brand-primary-dark: #059669;
+  --brand-button-text: #f8fafc;
+  --brand-sidebar: #0f7a56;
+  --brand-sidebar-dark: #0b5d43;
+  --brand-sidebar-mid: #16a36d;
+  --brand-sidebar-text: #f8fafc;
+  --brand-primary-rgb: 16, 185, 129;
+  --brand-primary-dark-rgb: 5, 150, 105;
+  --brand-sidebar-rgb: 15, 122, 86;
+  --brand-sidebar-dark-rgb: 11, 93, 67;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+}
+
+html, body, #root {
+  max-width: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
+    'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  background: #f0f4f8;
+  color: #1f2937;
+  line-height: 1.6;
+  overflow-x: hidden;
+}
+
+code {
+  font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New',
+    monospace;
+}
+
+/* Utility Classes */
+.cursor-pointer {
+  cursor: pointer;
+}
+
+.text-center {
+  text-align: center;
+}
+
+.w-full {
+  width: 100%;
+}
+
+.mx-auto {
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.max-w-4xl {
+  max-width: 56rem;
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: #f1f5f9;
+  border-radius: 5px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 5px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--brand-primary);
+}
+
+/* Button Styles */
+button {
+  font-family: 'Inter', sans-serif;
+}
+
+/* Card Styles */
+.card {
+  background: white;
+  border-radius: 16px;
+  padding: 24px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+  transition: all 0.3s ease;
+}
+
+.card:hover {
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+  transform: translateY(-2px);
+}
+
+/* Form Styles */
+input, textarea, select {
+  font-family: 'Inter', sans-serif;
+}
+
+button, a, .nav-item, .action-btn {
+  -webkit-tap-highlight-color: rgba(var(--brand-primary-rgb), 0.18);
+}
+
+a, button, input, textarea, select {
+  transition: all 0.2s ease;
+}
+
+/* Focus styles */
+*:focus-visible {
+  outline: 2px solid var(--brand-primary);
+  outline-offset: 2px;
+}
+
+/* Loading Animation */
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.loading {
+  animation: spin 1s linear infinite;
+}
+
+/* Fade In Animation */
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.fade-in {
+  animation: fadeIn 0.3s ease;
+}
+
+/* PrimeReact Overrides */
+.p-component {
+  font-family: 'Inter', sans-serif;
+}
+
+.p-inputtext {
+  border-radius: 10px;
+  /* border: 2px solid #e5e7eb; */
+  transition: all 0.2s ease;
+}
+
+.p-inputtext:focus {
+  border-color: var(--brand-primary);
+  box-shadow: 0 0 0 3px rgba(var(--brand-primary-rgb), 0.1);
+}
+
+/* Dropdown Fixes */
+.p-dropdown {
+  border-radius: 12px !important;
+  /* border: 2px solid #e5e7eb !important; */
+  transition: all 0.2s ease !important;
+  box-shadow: none !important;
+}
+
+.p-dropdown:not(.p-disabled):hover {
+  border-color: var(--brand-primary) !important;
+}
+
+.p-dropdown:not(.p-disabled).p-focus {
+  border-color: var(--brand-primary) !important;
+  box-shadow: 0 0 0 3px rgba(var(--brand-primary-rgb), 0.1) !important;
+  outline: none !important;
+}
+
+.p-dropdown-panel {
+  border-radius: 12px !important;
+  border: 2px solid #e5e7eb !important;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15) !important;
+  margin-top: 4px !important;
+}
+
+.p-dropdown-items {
+  padding: 0.5rem 0 !important;
+}
+
+.p-dropdown-item {
+  padding: 0.75rem 1rem !important;
+  border-radius: 0 !important;
+  transition: all 0.2s ease !important;
+  border: none !important;
+  margin: 0 0.5rem !important;
+  border-radius: 8px !important;
+}
+
+.p-dropdown-item:hover {
+  background: #f0fdf4 !important;
+  color: var(--brand-primary-dark) !important;
+}
+
+.p-dropdown-item.p-highlight {
+  background: #d1fae5 !important;
+  color: #065f46 !important;
+}
+
+.p-dropdown-clear-icon {
+  color: #6b7280 !important;
+}
+
+.p-dropdown-clear-icon:hover {
+  color: #ef4444 !important;
+}
+
+/* Multiselect Fixes */
+.p-multiselect {
+  border-radius: 12px !important;
+  border: 2px solid #e5e7eb !important;
+  transition: all 0.2s ease !important;
+  box-shadow: none !important;
+}
+
+.p-multiselect:not(.p-disabled):hover {
+  border-color: var(--brand-primary) !important;
+}
+
+.p-multiselect:not(.p-disabled).p-focus {
+  border-color: var(--brand-primary) !important;
+  box-shadow: 0 0 0 3px rgba(var(--brand-primary-rgb), 0.1) !important;
+  outline: none !important;
+}
+
+.p-multiselect-panel {
+  border-radius: 12px !important;
+  border: 2px solid #e5e7eb !important;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15) !important;
+  margin-top: 4px !important;
+}
+
+/* Calendar/DatePicker Fixes */
+.p-calendar .p-inputtext {
+  border-radius: 12px !important;
+  border: 2px solid #e5e7eb !important;
+}
+
+.p-calendar .p-inputtext:hover {
+  border-color: var(--brand-primary) !important;
+}
+
+.p-calendar .p-inputtext:focus {
+  border-color: var(--brand-primary) !important;
+  box-shadow: 0 0 0 3px rgba(var(--brand-primary-rgb), 0.1) !important;
+}
+
+/* Input Text Improvements */
+.p-inputtext:enabled:hover {
+  border-color: var(--brand-primary);
+}
+
+/* Textarea */
+.p-inputtextarea {
+  border-radius: 12px !important;
+  border: 2px solid #e5e7eb !important;
+  transition: all 0.2s ease !important;
+}
+
+.p-inputtextarea:enabled:hover {
+  border-color: var(--brand-primary) !important;
+}
+
+.p-inputtextarea:enabled:focus {
+  border-color: var(--brand-primary) !important;
+  box-shadow: 0 0 0 3px rgba(var(--brand-primary-rgb), 0.1) !important;
+}
+
+.p-card {
+  border-radius: 16px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+}
+
+.p-datatable {
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.p-datatable .p-datatable-header {
+  background: #f9fafb;
+  border-color: #e5e7eb;
+}
+
+.p-datatable .p-datatable-tbody > tr:hover {
+  background: #f0fdf4;
+}
+
+/* Success Message */
+.p-toast .p-toast-message.p-toast-message-success {
+  background: var(--brand-primary);
+  border-color: var(--brand-primary-dark);
+}
+
+/* Error Message */
+.p-toast .p-toast-message.p-toast-message-error {
+  background: #ef4444;
+  border-color: #dc2626;
+}
+
+/* Info Message */
+.p-toast .p-toast-message.p-toast-message-info {
+  background: #3b82f6;
+  border-color: #2563eb;
+}
+
+/* Message Component */
+.p-message {
+  border-radius: 12px !important;
+  border-width: 0 0 0 4px !important;
+}
+
+/* Global App Loader */
+.spinner-wrapper {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgba(var(--brand-primary-rgb), 0.1); /* light green overlay */
+  z-index: 999999;
+}
+
+.sk-folding-cube {
+  position: absolute;
+  top: 48%;
+  left: 48%;
+  width: 40px;
+  height: 40px;
+  -webkit-transform: rotateZ(45deg);
+  transform: rotateZ(45deg);
+}
+
+.sk-folding-cube .sk-cube {
+  float: left;
+  width: 50%;
+  height: 50%;
+  position: relative;
+  -webkit-transform: scale(1.1);
+  -ms-transform: scale(1.1);
+  transform: scale(1.1);
+}
+
+.sk-folding-cube .sk-cube:before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background-color: var(--brand-primary); /* green */
+  -webkit-animation: sk-foldCubeAngle 2.4s infinite linear both;
+  animation: sk-foldCubeAngle 2.4s infinite linear both;
+  -webkit-transform-origin: 100% 100%;
+  -ms-transform-origin: 100% 100%;
+  transform-origin: 100% 100%;
+}
+
+.sk-folding-cube .sk-cube2 {
+  -webkit-transform: scale(1.1) rotateZ(90deg);
+  transform: scale(1.1) rotateZ(90deg);
+}
+
+.sk-folding-cube .sk-cube3 {
+  -webkit-transform: scale(1.1) rotateZ(180deg);
+  transform: scale(1.1) rotateZ(180deg);
+}
+
+.sk-folding-cube .sk-cube4 {
+  -webkit-transform: scale(1.1) rotateZ(270deg);
+  transform: scale(1.1) rotateZ(270deg);
+}
+
+.sk-folding-cube .sk-cube2:before {
+  -webkit-animation-delay: 0.3s;
+  animation-delay: 0.3s;
+}
+
+.sk-folding-cube .sk-cube3:before {
+  -webkit-animation-delay: 0.6s;
+  animation-delay: 0.6s;
+}
+
+.sk-folding-cube .sk-cube4:before {
+  -webkit-animation-delay: 0.9s;
+  animation-delay: 0.9s;
+}
+
+@-webkit-keyframes sk-foldCubeAngle {
+  0%, 10% {
+    -webkit-transform: perspective(140px) rotateX(-180deg);
+    transform: perspective(140px) rotateX(-180deg);
+    opacity: 0;
+  }
+  25%, 75% {
+    -webkit-transform: perspective(140px) rotateX(0deg);
+    transform: perspective(140px) rotateX(0deg);
+    opacity: 1;
+  }
+  90%, 100% {
+    -webkit-transform: perspective(140px) rotateY(180deg);
+    transform: perspective(140px) rotateY(180deg);
+    opacity: 0;
+  }
+}
+
+@keyframes sk-foldCubeAngle {
+  0%, 10% {
+    -webkit-transform: perspective(140px) rotateX(-180deg);
+    transform: perspective(140px) rotateX(-180deg);
+    opacity: 0;
+  }
+  25%, 75% {
+    -webkit-transform: perspective(140px) rotateX(0deg);
+    transform: perspective(140px) rotateX(0deg);
+    opacity: 1;
+  }
+  90%, 100% {
+    -webkit-transform: perspective(140px) rotateY(180deg);
+    transform: perspective(140px) rotateY(180deg);
+    opacity: 0;
+  }
+}
+
+@media (max-width: 1024px) {
+  input:not([type='checkbox']):not([type='radio']):not([type='file']),
+  textarea,
+  select,
+  .p-inputtext,
+  .p-dropdown,
+  .p-password input,
+  .p-multiselect {
+    font-size: 16px !important;
+  }
+
+  .p-datatable-wrapper,
+  .users-table,
+  .table-card,
+  .tickets-table {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+@media (hover: none) {
+  .card:hover,
+  .stat-card:hover,
+  .company-card:hover,
+  .p-button:hover,
+  .nav-item:hover,
+  .tickets-table .p-datatable-tbody > tr:hover {
+    transform: none !important;
+  }
+}

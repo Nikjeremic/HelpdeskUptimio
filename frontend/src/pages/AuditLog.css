@@ -1,0 +1,65 @@
+.audit-log {
+  max-width: 1400px;
+  margin: 0 auto;
+}
+
+.audit-log .filters {
+  display: flex;
+  gap: 20px;
+  margin-bottom: 1.5rem;
+  padding: 1.5rem;
+  background: white;
+  border-radius: 16px;
+  border: 1px solid rgba(16, 185, 129, 0.1);
+  flex-wrap: wrap;
+}
+
+.audit-log .filter-group {
+  display: flex;
+  flex-direction: column;
+  min-width: 180px;
+  flex: 1;
+}
+
+.audit-log .filter-group label {
+  font-weight: 600;
+  margin-bottom: 0.5rem;
+  color: #374151;
+}
+
+.audit-log .filter-group input,
+.audit-log .filter-group select {
+  padding: 0.75rem 1rem;
+  border: 2px solid #e5e7eb;
+  border-radius: 12px;
+}
+
+.audit-pagination {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-top: 1rem;
+  color: #4b5563;
+  flex-wrap: wrap;
+}
+
+.audit-log .users-table {
+  overflow-x: auto;
+}
+
+.audit-log table {
+  min-width: 720px;
+}
+
+.audit-pagination button {
+  border: 1px solid #d1d5db;
+  background: white;
+  border-radius: 8px;
+  padding: 0.45rem 0.8rem;
+  cursor: pointer;
+}
+
+.audit-pagination button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}

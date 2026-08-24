@@ -1,0 +1,387 @@
+.invoice-create {
+  max-width: 920px;
+  margin: 0 auto;
+  padding-bottom: 2rem;
+}
+
+.invoice-create-header {
+  margin-bottom: 1.25rem;
+}
+
+.invoice-create-header h1 {
+  margin: 0;
+  font-size: 1.75rem;
+  font-weight: 700;
+  color: #111827;
+}
+
+.invoice-create-header p {
+  margin: 0.35rem 0 0;
+  color: #6b7280;
+  font-size: 0.95rem;
+}
+
+.invoice-create-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.invoice-panel {
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 16px;
+  padding: 1.25rem 1.35rem;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+}
+
+.panel-title {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 1rem;
+}
+
+.panel-title i {
+  color: #10b981;
+  font-size: 1rem;
+}
+
+.panel-title h2 {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #111827;
+}
+
+.panel-hint {
+  margin-left: auto;
+  font-size: 0.75rem;
+  color: #9ca3af;
+  font-weight: 600;
+}
+
+.mode-panel {
+  padding: 0.9rem 1.1rem;
+}
+
+.mode-toggle {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 1rem;
+}
+
+.mode-side {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  color: #9ca3af;
+  min-width: 0;
+}
+
+.mode-side:last-child {
+  justify-content: flex-end;
+  text-align: right;
+}
+
+.mode-side i {
+  font-size: 1.1rem;
+  flex-shrink: 0;
+}
+
+.mode-side div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.mode-side strong {
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.mode-side span {
+  font-size: 0.75rem;
+}
+
+.mode-side.active {
+  color: #047857;
+}
+
+.mode-toggle .p-inputswitch.p-inputswitch-checked .p-inputswitch-slider {
+  background: #10b981;
+}
+
+.field-grid {
+  display: grid;
+  gap: 0.85rem 1rem;
+}
+
+.field-grid.two {
+  grid-template-columns: 1fr 1fr;
+}
+
+.field-grid.three {
+  grid-template-columns: 1fr 1fr 1fr;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.field.full {
+  grid-column: 1 / -1;
+}
+
+.field label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #374151;
+}
+
+.field .p-inputtext,
+.field .p-dropdown,
+.field .p-calendar,
+.field .p-inputtextarea,
+.field .p-inputnumber,
+.item-row .p-inputtext,
+.item-row .p-inputnumber {
+  width: 100%;
+}
+
+.field .p-inputtext,
+.field .p-dropdown,
+.item-row .p-inputtext,
+.reminder-controls .p-calendar {
+  border-radius: 10px;
+}
+
+.panel-copy {
+  margin: -0.35rem 0 1rem;
+  color: #6b7280;
+  font-size: 0.85rem;
+}
+
+.hours-controls {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 0.85rem;
+  align-items: end;
+}
+
+.date-field,
+.date-field.p-calendar,
+.date-field .p-inputtext {
+  width: 100%;
+}
+
+.date-field.p-calendar {
+  display: flex;
+  align-items: center;
+}
+
+.date-field .p-inputtext {
+  width: 100% !important;
+  border-radius: 10px !important;
+  padding-right: 2.5rem !important;
+}
+
+.date-field .p-datepicker-trigger,
+.invoice-create .p-calendar .p-datepicker-trigger {
+  display: none !important;
+}
+
+.preview-btn {
+  height: 42px;
+  white-space: nowrap;
+  color: #fff !important;
+}
+
+.hours-empty {
+  margin: 0.85rem 0 0;
+  color: #9ca3af;
+  font-size: 0.85rem;
+}
+
+.hours-preview {
+  margin-top: 1rem;
+  background: #f8fafc;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  padding: 0.9rem 1rem;
+}
+
+.hours-preview-summary {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.75rem;
+  margin-bottom: 0.5rem;
+}
+
+.hours-preview-summary small {
+  display: block;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #6b7280;
+}
+
+.hours-preview-summary strong {
+  display: block;
+  margin-top: 0.15rem;
+  font-size: 1.05rem;
+  color: #111827;
+}
+
+.hours-preview-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  font-size: 0.85rem;
+  color: #374151;
+  padding: 0.45rem 0;
+  border-top: 1px solid #e5e7eb;
+}
+
+.items-head,
+.item-row {
+  display: grid;
+  grid-template-columns: 2fr 0.8fr 1.1fr auto;
+  gap: 0.6rem;
+  align-items: center;
+}
+
+.items-head {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #6b7280;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  margin-bottom: 0.4rem;
+}
+
+.items-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.add-item-btn {
+  margin-top: 0.85rem;
+}
+
+.reminder-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  margin-top: 1.1rem;
+  padding-top: 1rem;
+  border-top: 1px solid #f3f4f6;
+}
+
+.reminder-row label {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #111827;
+}
+
+.reminder-row p {
+  margin: 0.2rem 0 0;
+  font-size: 0.8rem;
+  color: #6b7280;
+}
+
+.reminder-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.invoice-create-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 16px;
+  padding: 1rem 1.25rem;
+  position: sticky;
+  bottom: 0.75rem;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+}
+
+.invoice-total {
+  display: flex;
+  flex-direction: column;
+}
+
+.invoice-total span {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #6b7280;
+  text-transform: uppercase;
+}
+
+.invoice-total strong {
+  font-size: 1.4rem;
+  color: #047857;
+}
+
+.submit-button {
+  background: #10b981 !important;
+  border: none !important;
+  font-weight: 700;
+  padding: 0.75rem 1.4rem;
+}
+
+.submit-button:hover {
+  background: #059669 !important;
+}
+
+@media (max-width: 768px) {
+  .mode-toggle {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    text-align: center;
+  }
+
+  .mode-side,
+  .mode-side:last-child {
+    justify-content: center;
+    text-align: center;
+  }
+
+  .field-grid.two,
+  .field-grid.three,
+  .hours-controls,
+  .hours-preview-summary,
+  .items-head,
+  .item-row {
+    grid-template-columns: 1fr;
+  }
+
+  .preview-btn {
+    width: 100%;
+  }
+
+  .items-head {
+    display: none;
+  }
+
+  .invoice-create-footer,
+  .reminder-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .submit-button {
+    width: 100%;
+  }
+}
