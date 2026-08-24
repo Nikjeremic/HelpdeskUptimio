@@ -5,7 +5,13 @@ import {
   createCompany, 
   updateCompany, 
   deleteCompany, 
-  getCompanyStats 
+  getCompanyStats,
+  updateCompanyLogo,
+  removeCompanyLogo,
+  updateCompanyIcon,
+  removeCompanyIcon,
+  exportCompanyTickets,
+  importCompanyTicketsHandler
 } from '../controllers/companyController';
 import { protect, authorize } from '../middleware/auth';
 import { UserRole } from '../types';
@@ -16,7 +22,7 @@ const router = express.Router();
 router.use(protect);
 
 // Get all companies (CLIENT_ADMIN vidi samo svoju, SUPER_ADMIN vidi sve)
-router.get('/', authorize(UserRole.CLIENT_ADMIN, UserRole.SUPER_ADMIN), getCompanies);
+router.get('/', authorize(UserRole.CLIENT_ADMIN, UserRole.AGENT, UserRole.SUPER_ADMIN), getCompanies);
 
 // Get single company (only super admins)
 router.get('/:id', authorize(UserRole.SUPER_ADMIN), getCompany);
@@ -25,7 +31,16 @@ router.get('/:id', authorize(UserRole.SUPER_ADMIN), getCompany);
 router.post('/', authorize(UserRole.SUPER_ADMIN), createCompany);
 
 // Update company (only super admins)
-router.put('/:id', authorize(UserRole.SUPER_ADMIN), updateCompany);
+router.put('/:id', authorize(UserRole.SUPER_ADMIN, UserRole.CLIENT_ADMIN), updateCompany);
+
+// Company logo (super admin or client admin for own company)
+router.put('/:id/logo', authorize(UserRole.SUPER_ADMIN, UserRole.CLIENT_ADMIN), updateCompanyLogo);
+router.delete('/:id/logo', authorize(UserRole.SUPER_ADMIN, UserRole.CLIENT_ADMIN), removeCompanyLogo);
+router.put('/:id/icon', authorize(UserRole.SUPER_ADMIN, UserRole.CLIENT_ADMIN), updateCompanyIcon);
+router.delete('/:id/icon', authorize(UserRole.SUPER_ADMIN, UserRole.CLIENT_ADMIN), removeCompanyIcon);
+
+router.get('/:id/tickets/export', authorize(UserRole.SUPER_ADMIN, UserRole.CLIENT_ADMIN), exportCompanyTickets);
+router.post('/:id/tickets/import', authorize(UserRole.SUPER_ADMIN, UserRole.CLIENT_ADMIN), importCompanyTicketsHandler);
 
 // Delete company (only super admins)
 router.delete('/:id', authorize(UserRole.SUPER_ADMIN), deleteCompany);

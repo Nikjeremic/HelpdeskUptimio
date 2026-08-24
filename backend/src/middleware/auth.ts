@@ -16,31 +16,31 @@ export const protect = async (req: AuthRequest, res: Response, next: NextFunctio
     }
 
     if (!token) {
-      return res.status(401).json({ message: 'Nemate autorizaciju za pristup' });
+      return res.status(401).json({ message: 'You are not authorized to access this resource' });
     }
 
     const decoded: any = jwt.verify(token, process.env.JWT_SECRET || '');
     req.user = await User.findById(decoded.id).select('-password');
 
     if (!req.user) {
-      return res.status(401).json({ message: 'Korisnik nije pronađen' });
+      return res.status(401).json({ message: 'User not found' });
     }
 
     next();
   } catch (error) {
-    res.status(401).json({ message: 'Token nije validan' });
+    res.status(401).json({ message: 'Token is not valid' });
   }
 };
 
 export const authorize = (...roles: UserRole[]) => {
   return (req: AuthRequest, res: Response, next: NextFunction) => {
     if (!req.user) {
-      return res.status(401).json({ message: 'Nemate autorizaciju' });
+      return res.status(401).json({ message: 'You are not authorized' });
     }
 
     if (!roles.includes(req.user.role)) {
       return res.status(403).json({ 
-        message: `Korisnik sa rolom ${req.user.role} nema pristup ovoj ruti` 
+        message: `User with role ${req.user.role} does not have access to this route` 
       });
     }
 

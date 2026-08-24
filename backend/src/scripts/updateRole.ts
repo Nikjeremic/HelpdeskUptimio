@@ -23,7 +23,7 @@ function parseArgs(): { email: string; role: UserRole } {
 async function main(): Promise<void> {
   const { email, role } = parseArgs();
   if (!email) {
-    console.error('Usage: ts-node src/scripts/updateRole.ts --email <email> --role <SUPER_ADMIN|ADMIN|AGENT|END_USER|CLIENT_ADMIN|BILLING|VIEWER>');
+    console.error('Usage: ts-node src/scripts/updateRole.ts --email <email> --role <SUPER_ADMIN|AGENT|END_USER|CLIENT_ADMIN>');
     process.exit(1);
   }
 

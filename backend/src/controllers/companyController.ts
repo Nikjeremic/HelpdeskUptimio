@@ -2,6 +2,29 @@ import { Request, Response } from 'express';
 import Company from '../models/Company';
 import User from '../models/User';
 import { sendCompanyWelcomeEmail } from '../utils/emailService';
+import { deleteStoredImage, saveCompanyImage } from '../utils/imageStorage';
+import { logAudit } from '../utils/auditLogger';
+import { provisionCompanyUploads, removeCompanyUploadDirs } from '../utils/companyUploads';
+import { sanitizeBranding } from '../utils/branding';
+import { sanitizeBilling } from '../utils/companyBilling';
+import {
+  buildCompanyTicketExport,
+  countCompanyTickets,
+  deleteCompanyTicketData,
+  importCompanyTickets
+} from '../utils/ticketPortability';
+
+const canManageCompany = (req: any, companyId: string): boolean => {
+  if (req.user.role === 'SUPER_ADMIN') {
+    return true;
+  }
+
+  if (req.user.role === 'CLIENT_ADMIN') {
+    return String(req.user.company) === String(companyId);
+  }
+
+  return false;
+};
 
 // Get all companies
 export const getCompanies = async (req: any, res: Response) => {
@@ -11,6 +34,14 @@ export const getCompanies = async (req: any, res: Response) => {
     // CLIENT_ADMIN vidi SAMO svoju kompaniju
     if (req.user.role === 'CLIENT_ADMIN') {
       filter._id = req.user.company;
+    } else if (req.user.role === 'AGENT') {
+      if (req.user.canViewAllCompanies) {
+        // vidi sve kompanije
+      } else if (Array.isArray(req.user.allowedCompanies) && req.user.allowedCompanies.length > 0) {
+        filter._id = { $in: req.user.allowedCompanies };
+      } else {
+        filter._id = req.user.company;
+      }
     }
     // SUPER_ADMIN vidi sve kompanije
     
@@ -20,7 +51,7 @@ export const getCompanies = async (req: any, res: Response) => {
       data: companies
     });
   } catch (error: any) {
-    res.status(500).json({ message: 'Greška pri preuzimanju kompanija', error: error.message });
+    res.status(500).json({ message: 'Error fetching companies', error: error.message });
   }
 };
 
@@ -30,14 +61,14 @@ export const getCompany = async (req: any, res: Response) => {
     const company = await Company.findById(req.params.id);
     
     if (!company) {
-      return res.status(404).json({ message: 'Kompanija nije pronađena' });
+      return res.status(404).json({ message: 'Company not found' });
     }
 
     // CLIENT_ADMIN može videti SAMO svoju kompaniju
     if (req.user.role === 'CLIENT_ADMIN') {
       if (String(company._id) !== String(req.user.company)) {
         return res.status(403).json({ 
-          message: 'Možete videti samo svoju kompaniju' 
+          message: 'You can only view your own company' 
         });
       }
     }
@@ -47,14 +78,14 @@ export const getCompany = async (req: any, res: Response) => {
       data: company
     });
   } catch (error: any) {
-    res.status(500).json({ message: 'Greška pri preuzimanju kompanije', error: error.message });
+    res.status(500).json({ message: 'Error fetching company', error: error.message });
   }
 };
 
 // Create new company
 export const createCompany = async (req: any, res: Response) => {
   try {
-    const { name, type, email, phone, address, status } = req.body;
+    const { name, email, phone, address, status, branding, billing } = req.body;
 
     // Check if company with same email already exists
     const existingCompany = await Company.findOne({ email });
@@ -82,8 +113,16 @@ export const createCompany = async (req: any, res: Response) => {
       phone,
       // Company schema expects an object for address; allow simple string as street
       address: typeof address === 'string' ? { street: address } : address,
-      status: status || 'ACTIVE'
+      status: status || 'ACTIVE',
+      branding: sanitizeBranding(branding),
+      billing: sanitizeBilling(billing, { includeIssuerFields: false })
     });
+
+    try {
+      await provisionCompanyUploads(company);
+    } catch (folderError: any) {
+      console.error('❌ Could not create company upload folders:', folderError.message);
+    }
 
     // Send welcome email to the company
     try {
@@ -109,21 +148,47 @@ export const updateCompany = async (req: any, res: Response) => {
     const existingCompany = await Company.findById(req.params.id);
     
     if (!existingCompany) {
-      return res.status(404).json({ message: 'Kompanija nije pronađena' });
+      return res.status(404).json({ message: 'Company not found' });
     }
 
     // CLIENT_ADMIN može ažurirati SAMO svoju kompaniju
     if (req.user.role === 'CLIENT_ADMIN') {
       if (String(existingCompany._id) !== String(req.user.company)) {
         return res.status(403).json({ 
-          message: 'Možete ažurirati samo svoju kompaniju' 
+          message: 'You can only update your own company' 
         });
+      }
+    }
+
+    const { name, email, phone, address, status, branding, billing } = req.body;
+    const update: Record<string, unknown> = {};
+
+    if (name !== undefined) update.name = name;
+    if (email !== undefined) update.email = email;
+    if (phone !== undefined) update.phone = phone;
+    if (status !== undefined) update.status = status;
+    if (address !== undefined) {
+      update.address = typeof address === 'string' ? { street: address } : address;
+    }
+    if (branding !== undefined) {
+      update.branding = sanitizeBranding(branding) || {};
+    }
+    if (billing !== undefined && req.user.role === 'SUPER_ADMIN') {
+      const sanitized = sanitizeBilling(billing, {
+        includeIssuerFields: Boolean(existingCompany.isOwner)
+      });
+      if (sanitized) {
+        const currentBilling = existingCompany.toObject().billing || {};
+        update.billing = {
+          ...currentBilling,
+          ...sanitized
+        };
       }
     }
 
     const company = await Company.findByIdAndUpdate(
       req.params.id,
-      req.body,
+      update,
       { new: true, runValidators: true }
     );
 
@@ -132,7 +197,7 @@ export const updateCompany = async (req: any, res: Response) => {
       data: company
     });
   } catch (error: any) {
-    res.status(500).json({ message: 'Greška pri ažuriranju kompanije', error: error.message });
+    res.status(500).json({ message: 'Error updating company', error: error.message });
   }
 };
 
@@ -142,31 +207,80 @@ export const deleteCompany = async (req: any, res: Response) => {
     const company = await Company.findById(req.params.id);
     
     if (!company) {
-      return res.status(404).json({ message: 'Kompanija nije pronađena' });
+      return res.status(404).json({ message: 'Company not found' });
     }
 
-    // SUPER_ADMIN može obrisati bilo koju kompaniju
+    if (company.isOwner) {
+      return res.status(400).json({
+        message: 'The owner company (Uptimio) cannot be deleted.'
+      });
+    }
+
+    if (String(company._id) === String(req.user.company)) {
+      return res.status(400).json({
+        message: 'You cannot delete the company you are signed into.'
+      });
+    }
+
+    const ticketCount = await countCompanyTickets(String(company._id));
+    const deleteTickets = req.body?.deleteTickets === true || req.query?.deleteTickets === 'true';
+
+    if (ticketCount > 0 && !deleteTickets) {
+      return res.status(400).json({
+        message: `This company has ${ticketCount} tickets. Export them first, or confirm deleting the tickets.`,
+        ticketCount,
+        requiresTicketConfirmation: true
+      });
+    }
+
+    let deletedTickets = 0;
+    if (deleteTickets) {
+      deletedTickets = await deleteCompanyTicketData(String(company._id));
+    }
+
     if (req.user.role !== 'SUPER_ADMIN') {
-      // Check if company has users
       const userCount = await User.countDocuments({ company: company._id });
       if (userCount > 0) {
         return res.status(400).json({ 
-          message: `Kompanija ima ${userCount} korisnika. Prvo uklonite sve korisnike pre brisanja kompanije.` 
+          message: `The company has ${userCount} users. Remove all users before deleting the company.` 
         });
       }
     } else {
-      // SUPER_ADMIN briše kompaniju i sve njene korisnike
-      await User.deleteMany({ company: company._id });
+      // SUPER_ADMIN briše kompaniju i sve njene korisnike (osim sopstvenog naloga)
+      await User.deleteMany({
+        company: company._id,
+        _id: { $ne: req.user.id }
+      });
     }
+
+    deleteStoredImage(company.logo);
+    deleteStoredImage(company.icon);
+    removeCompanyUploadDirs(company.uploadSlug);
 
     await Company.findByIdAndDelete(req.params.id);
 
+    await logAudit({
+      req,
+      action: 'COMPANY_DELETED',
+      resourceType: 'COMPANY',
+      resourceId: String(company._id),
+      resourceLabel: company.name,
+      metadata: {
+        email: company.email,
+        deletedTickets,
+        deletedUsers: req.user.role === 'SUPER_ADMIN'
+      }
+    });
+
     res.status(200).json({
       success: true,
-      message: 'Kompanija je uspešno obrisana'
+      message: deletedTickets > 0
+        ? `Company deleted successfully, including ${deletedTickets} tickets`
+        : 'Company deleted successfully',
+      deletedTickets
     });
   } catch (error: any) {
-    res.status(500).json({ message: 'Greška pri brisanju kompanije', error: error.message });
+    res.status(500).json({ message: 'Error deleting company', error: error.message });
   }
 };
 
@@ -179,25 +293,216 @@ export const getCompanyStats = async (req: any, res: Response) => {
     if (req.user.role === 'CLIENT_ADMIN') {
       if (companyId !== req.user.company.toString()) {
         return res.status(403).json({ 
-          message: 'Možete videti statistike samo svoje kompanije' 
+          message: 'You can only view stats for your own company' 
         });
       }
     }
     
     const userCount = await User.countDocuments({ company: companyId });
     const activeUsers = await User.countDocuments({ company: companyId, status: 'ACTIVE' });
-    
-    // You can add more statistics here like ticket counts, etc.
+    const ticketCount = await countCompanyTickets(companyId);
     
     res.status(200).json({
       success: true,
       data: {
         totalUsers: userCount,
         activeUsers,
-        inactiveUsers: userCount - activeUsers
+        inactiveUsers: userCount - activeUsers,
+        ticketCount
       }
     });
   } catch (error: any) {
-    res.status(500).json({ message: 'Greška pri preuzimanju statistika', error: error.message });
+    res.status(500).json({ message: 'Error fetching stats', error: error.message });
+  }
+};
+
+export const updateCompanyLogo = async (req: any, res: Response) => {
+  try {
+    const companyId = req.params.id;
+    const { image } = req.body;
+
+    if (!image) {
+      return res.status(400).json({ message: 'Image was not provided' });
+    }
+
+    const company = await Company.findById(companyId);
+    if (!company) {
+      return res.status(404).json({ message: 'Company not found' });
+    }
+
+    if (!canManageCompany(req, companyId)) {
+      return res.status(403).json({ message: "You do not have permission to change this company's logo" });
+    }
+
+    const slug = await provisionCompanyUploads(company);
+    const logoPath = saveCompanyImage(slug, 'logo', String(company._id), image);
+    deleteStoredImage(company.logo);
+    company.logo = logoPath;
+    await company.save();
+
+    res.status(200).json({
+      success: true,
+      data: { logo: company.logo },
+      message: 'Company logo updated successfully'
+    });
+  } catch (error: any) {
+    res.status(400).json({ message: error.message || 'Error uploading logo' });
+  }
+};
+
+export const removeCompanyLogo = async (req: any, res: Response) => {
+  try {
+    const companyId = req.params.id;
+    const company = await Company.findById(companyId);
+
+    if (!company) {
+      return res.status(404).json({ message: 'Company not found' });
+    }
+
+    if (!canManageCompany(req, companyId)) {
+      return res.status(403).json({ message: "You do not have permission to remove this company's logo" });
+    }
+
+    deleteStoredImage(company.logo);
+    company.logo = undefined;
+    await company.save();
+
+    res.status(200).json({
+      success: true,
+      message: 'Company logo removed'
+    });
+  } catch (error: any) {
+    res.status(500).json({ message: 'Error removing logo', error: error.message });
+  }
+};
+
+export const updateCompanyIcon = async (req: any, res: Response) => {
+  try {
+    const companyId = req.params.id;
+    const { image } = req.body;
+
+    if (!image) {
+      return res.status(400).json({ message: 'Image was not provided' });
+    }
+
+    const company = await Company.findById(companyId);
+    if (!company) {
+      return res.status(404).json({ message: 'Company not found' });
+    }
+
+    if (!canManageCompany(req, companyId)) {
+      return res.status(403).json({ message: "You do not have permission to change this company's icon" });
+    }
+
+    const slug = await provisionCompanyUploads(company);
+    const iconPath = saveCompanyImage(slug, 'icon', String(company._id), image);
+    deleteStoredImage(company.icon);
+    company.icon = iconPath;
+    await company.save();
+
+    res.status(200).json({
+      success: true,
+      data: { icon: company.icon },
+      message: 'Company icon updated successfully'
+    });
+  } catch (error: any) {
+    res.status(400).json({ message: error.message || 'Error uploading icon' });
+  }
+};
+
+export const removeCompanyIcon = async (req: any, res: Response) => {
+  try {
+    const companyId = req.params.id;
+    const company = await Company.findById(companyId);
+
+    if (!company) {
+      return res.status(404).json({ message: 'Company not found' });
+    }
+
+    if (!canManageCompany(req, companyId)) {
+      return res.status(403).json({ message: "You do not have permission to remove this company's icon" });
+    }
+
+    deleteStoredImage(company.icon);
+    company.icon = undefined;
+    await company.save();
+
+    res.status(200).json({
+      success: true,
+      message: 'Company icon removed'
+    });
+  } catch (error: any) {
+    res.status(500).json({ message: 'Error removing icon', error: error.message });
+  }
+};
+
+export const exportCompanyTickets = async (req: any, res: Response) => {
+  try {
+    const company = await Company.findById(req.params.id);
+    if (!company) {
+      return res.status(404).json({ message: 'Company not found' });
+    }
+
+    if (!canManageCompany(req, String(company._id)) && req.user.role !== 'SUPER_ADMIN') {
+      return res.status(403).json({ message: 'You do not have permission to export tickets for this company' });
+    }
+
+    const payload = await buildCompanyTicketExport({
+      _id: company._id,
+      name: company.name,
+      email: company.email
+    });
+
+    await logAudit({
+      req,
+      action: 'TICKETS_EXPORTED',
+      resourceType: 'COMPANY',
+      resourceId: String(company._id),
+      resourceLabel: company.name,
+      metadata: { ticketCount: payload.tickets.length }
+    });
+
+    res.status(200).json({
+      success: true,
+      data: payload
+    });
+  } catch (error: any) {
+    res.status(500).json({ message: 'Error exporting tickets', error: error.message });
+  }
+};
+
+export const importCompanyTicketsHandler = async (req: any, res: Response) => {
+  try {
+    const company = await Company.findById(req.params.id);
+    if (!company) {
+      return res.status(404).json({ message: 'Company not found' });
+    }
+
+    if (!canManageCompany(req, String(company._id)) && req.user.role !== 'SUPER_ADMIN') {
+      return res.status(403).json({ message: 'You do not have permission to import tickets for this company' });
+    }
+
+    const result = await importCompanyTickets({
+      companyId: String(company._id),
+      actorId: String(req.user.id || req.user._id),
+      payload: req.body
+    });
+
+    await logAudit({
+      req,
+      action: 'TICKETS_IMPORTED',
+      resourceType: 'COMPANY',
+      resourceId: String(company._id),
+      resourceLabel: company.name,
+      metadata: result
+    });
+
+    res.status(200).json({
+      success: true,
+      data: result,
+      message: `Imported ${result.imported} tickets`
+    });
+  } catch (error: any) {
+    res.status(400).json({ message: error.message || 'Error importing tickets' });
   }
 };

@@ -6,16 +6,19 @@ export interface IUser extends Document {
   firstName: string;
   lastName: string;
   email: string;
+  username?: string;
   password: string;
   role: UserRole;
   company: mongoose.Types.ObjectId;
   status: UserStatus;
   timezone: string;
+  timezoneAuto?: boolean;
   language: string;
   phone?: string;
   avatar?: string;
   allowedCompanies?: mongoose.Types.ObjectId[];
   canViewAllCompanies?: boolean;
+  canViewInvoices?: boolean;
   lastLogin?: Date;
   loginAttempts?: number;
   lockUntil?: Date;
@@ -23,6 +26,20 @@ export interface IUser extends Document {
   resetPasswordExpire?: Date;
   refreshToken?: string;
   refreshTokenExpire?: Date;
+  twoFactorEnabled?: boolean;
+  twoFactorSecret?: string;
+  twoFactorTempSecret?: string;
+  twoFactorRecoveryCodes?: string[];
+  twoFactorRecoveryCodesRemaining?: number;
+  emailVerified?: boolean;
+  emailVerificationToken?: string;
+  emailVerificationExpire?: Date;
+  emailVerificationLastSentAt?: Date;
+  emailVerificationHourWindowStart?: Date;
+  emailVerificationHourCount?: number;
+  notifyEmail?: boolean;
+  notifyBrowser?: boolean;
+  notifySound?: boolean;
   createdAt: Date;
   updatedAt: Date;
   comparePassword(candidatePassword: string): Promise<boolean>;
@@ -48,6 +65,13 @@ const UserSchema: Schema = new Schema(
       trim: true,
       index: { unique: true }
     },
+    username: {
+      type: String,
+      lowercase: true,
+      trim: true,
+      unique: true,
+      sparse: true
+    },
     password: {
       type: String,
       required: true,
@@ -72,9 +96,13 @@ const UserSchema: Schema = new Schema(
       type: String,
       default: 'Europe/Belgrade'
     },
+    timezoneAuto: {
+      type: Boolean,
+      default: true
+    },
     language: {
       type: String,
-      default: 'sr'
+      default: 'en'
     },
     phone: {
       type: String,
@@ -90,6 +118,10 @@ const UserSchema: Schema = new Schema(
       }
     ],
     canViewAllCompanies: {
+      type: Boolean,
+      default: false
+    },
+    canViewInvoices: {
       type: Boolean,
       default: false
     },
@@ -114,6 +146,61 @@ const UserSchema: Schema = new Schema(
     },
     refreshTokenExpire: {
       type: Date
+    },
+    twoFactorEnabled: {
+      type: Boolean,
+      default: false
+    },
+    twoFactorSecret: {
+      type: String,
+      select: false
+    },
+    twoFactorTempSecret: {
+      type: String,
+      select: false
+    },
+    twoFactorRecoveryCodes: {
+      type: [String],
+      select: false,
+      default: []
+    },
+    twoFactorRecoveryCodesRemaining: {
+      type: Number,
+      default: 0
+    },
+    emailVerified: {
+      type: Boolean,
+      default: true
+    },
+    emailVerificationToken: {
+      type: String,
+      select: false
+    },
+    emailVerificationExpire: {
+      type: Date,
+      select: false
+    },
+    emailVerificationLastSentAt: {
+      type: Date
+    },
+    emailVerificationHourWindowStart: {
+      type: Date
+    },
+    emailVerificationHourCount: {
+      type: Number,
+      default: 0
+    },
+    notifyEmail: {
+      type: Boolean,
+      default: true
+    },
+    notifyBrowser: {
+      type: Boolean,
+      default: true
+    },
+    notifySound: {
+      type: Boolean,
+      default: false
     }
   },
   {
@@ -137,7 +224,6 @@ UserSchema.methods.comparePassword = async function (this: IUser, candidatePassw
   return await bcrypt.compare(candidatePassword, this.password as string);
 };
 
-// Note: unique index is already defined via the field option above
 UserSchema.index({ company: 1, role: 1 });
 
 export default mongoose.model<IUser>('User', UserSchema); 

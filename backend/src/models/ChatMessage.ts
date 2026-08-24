@@ -26,7 +26,7 @@ const ChatMessageSchema: Schema = new Schema(
     },
     message: {
       type: String,
-      required: true
+      default: ''
     },
     messageType: {
       type: String,

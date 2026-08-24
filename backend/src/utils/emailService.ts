@@ -1,60 +1,26 @@
-import nodemailer from 'nodemailer';
 import { IUser } from '../models/User';
 import { ITicket } from '../models/Ticket';
+import { enqueueEmail } from './emailQueue';
 
-// Kreiraj transporter za slanje email-ova
-const transporter = nodemailer.createTransport({
-  host: process.env.EMAIL_HOST || 'mail.uptimio.com',
-  port: parseInt(process.env.EMAIL_PORT || '465'),
-  secure: true, // true za port 465 (SSL/TLS)
-  auth: {
-    user: process.env.EMAIL_USER || 'support@uptimio.com',
-    pass: process.env.EMAIL_PASS || ''
-  },
-  tls: {
-    rejectUnauthorized: false // Za self-signed certifikate
+const canSendUserEmail = (user?: { email?: string; notifyEmail?: boolean }): boolean => {
+  if (!user?.email) {
+    return false;
   }
-});
 
-// Verifikuj transporter
-transporter.verify((error, success) => {
-  if (error) {
-    console.error('❌ Email transporter greška:', error.message);
-    console.warn('⚠️ Email funkcionalnost NIJE aktivna. Sistem će raditi, ali mejlovi neće biti poslati.');
-    console.warn('⚠️ Proveri EMAIL_USER i EMAIL_PASS kredencijale u .env fajlu.');
-  } else {
-    console.log('✅ Email server spreman za slanje poruka');
-  }
-});
+  return user.notifyEmail !== false;
+};
 
-// Helper funkcija za slanje email-a
 const sendEmail = async (to: string, subject: string, html: string): Promise<void> => {
-  // Proveri da li je email konfigurisan
-  if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS) {
-    console.warn(`⚠️ Email NIJE konfigurisan - preskačem slanje: ${to} - ${subject}`);
-    return;
-  }
-
   try {
-    const mailOptions = {
-      from: `${process.env.EMAIL_FROM_NAME || 'Uptimio Helpdesk'} <${process.env.EMAIL_FROM || 'support@uptimio.com'}>`,
-      to,
-      subject,
-      html
-    };
-
-    await transporter.sendMail(mailOptions);
-    console.log(`📧 Email poslat: ${to} - ${subject}`);
+    await enqueueEmail({ to, subject, html });
   } catch (error: any) {
-    console.error('❌ Greška pri slanju email-a:', error.message);
-    console.warn('⚠️ Email NIJE poslat, ali sistem nastavlja sa radom');
-    // Ne bacaj error - sistem nastavlja da radi
+    console.error('❌ Error enqueueing email:', error.message);
   }
 };
 
-// Email template for created account
-export const sendAccountCreatedEmail = async (user: IUser, temporaryPassword?: string): Promise<void> => {
-  const subject = 'Welcome to Uptimio Helpdesk!';
+// Email template for account activation
+export const sendAccountActivationEmail = async (user: IUser, activationLink: string): Promise<void> => {
+  const subject = 'Activate your Uptimio Helpdesk account';
   
   const roleNames: { [key: string]: string } = {
     'END_USER': 'End User',
@@ -83,33 +49,28 @@ export const sendAccountCreatedEmail = async (user: IUser, temporaryPassword?: s
     <body>
       <div class="container">
         <div class="header">
-          <h1>🎉 Welcome!</h1>
+          <h1>🎉 Activate Account</h1>
         </div>
         <div class="content">
           <p>Dear <strong>${user.firstName} ${user.lastName}</strong>,</p>
           
-          <p>Your account has been successfully created in the Uptimio Helpdesk system!</p>
+          <p>Your account has been created in the Uptimio Helpdesk system.</p>
+          <p>To activate your account, verify your email and choose your own password using the button below.</p>
           
           <div class="info-box">
-            <h3>📋 Account Details</h3>
+            <h3>📋 Account Invitation</h3>
             <p><strong>Email:</strong> ${user.email}</p>
             <p><strong>Role:</strong> ${roleNames[user.role] || user.role}</p>
-            ${temporaryPassword ? `
-            <div class="credentials">
-              <p><strong>⚠️ Temporary Password:</strong> ${temporaryPassword}</p>
-              <p style="color: #dc2626; font-size: 14px;">Please change your password after your first login!</p>
-            </div>
-            ` : ''}
           </div>
           
           <div style="text-align: center;">
-            <a href="${process.env.CORS_ORIGIN || 'http://localhost:3000'}/login" class="button">
-              Log in to the system
+            <a href="${activationLink}" class="button">
+              Verify email and set password
             </a>
           </div>
           
           <p style="margin-top: 30px; color: #6b7280; font-size: 14px;">
-            If you have any questions, feel free to contact us.
+            This activation link is time-limited for security reasons.
           </p>
         </div>
         <div class="footer">
@@ -129,6 +90,10 @@ export const sendTicketAssignedEmail = async (
   assignedTo: IUser,
   assignedBy: IUser
 ): Promise<void> => {
+  if (!canSendUserEmail(assignedTo)) {
+    return;
+  }
+
   const subject = `Ticket #${ticket.ticketNumber} has been assigned to you`;
   
   const html = `
@@ -188,8 +153,17 @@ export const sendTicketStatusChangedEmail = async (
   ticket: ITicket,
   user: IUser,
   oldStatus: string,
-  newStatus: string
+  newStatus: string,
+  extras?: {
+    assignedLabel?: string;
+    changedByName?: string;
+    reason?: string;
+  }
 ): Promise<void> => {
+  if (!canSendUserEmail(user)) {
+    return;
+  }
+
   const statusNames: { [key: string]: string } = {
     'NEW': 'New',
     'OPEN': 'Open',
@@ -200,7 +174,9 @@ export const sendTicketStatusChangedEmail = async (
     'REJECTED': 'Rejected'
   };
 
-  const subject = `Ticket #${ticket.ticketNumber} status changed`;
+  const assignedLabel = extras?.assignedLabel || 'Not assigned yet';
+  const changedByName = extras?.changedByName || 'Helpdesk staff';
+  const subject = `Ticket #${ticket.ticketNumber} status changed to ${statusNames[newStatus] || newStatus}`;
   
   const html = `
     <!DOCTYPE html>
@@ -229,11 +205,13 @@ export const sendTicketStatusChangedEmail = async (
         <div class="content">
           <p>Dear <strong>${user.firstName} ${user.lastName}</strong>,</p>
           
-          <p>The status of your ticket has been changed.</p>
+          <p>The status of ticket <strong>#${ticket.ticketNumber}</strong> has been changed by <strong>${changedByName}</strong>.</p>
           
           <div class="status-box">
             <h3>Ticket #${ticket.ticketNumber}</h3>
             <p><strong>Title:</strong> ${ticket.title}</p>
+            <p><strong>Assigned to:</strong> ${assignedLabel}</p>
+            ${extras?.reason ? `<p><strong>Reason:</strong> ${extras.reason}</p>` : ''}
             
             <div class="status-change">
               <span class="status-badge status-old">${statusNames[oldStatus] || oldStatus}</span>
@@ -266,6 +244,10 @@ export const sendNewMessageEmail = async (
   sender: IUser,
   message: string
 ): Promise<void> => {
+  if (!canSendUserEmail(recipient)) {
+    return;
+  }
+
   const subject = `New message in ticket #${ticket.ticketNumber}`;
   
   const html = `
@@ -383,7 +365,7 @@ export const sendCompanyWelcomeEmail = async (company: any): Promise<void> => {
 };
 
 export default {
-  sendAccountCreatedEmail,
+  sendAccountActivationEmail,
   sendTicketAssignedEmail,
   sendTicketStatusChangedEmail,
   sendNewMessageEmail,

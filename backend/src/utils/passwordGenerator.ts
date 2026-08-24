@@ -72,9 +72,9 @@ export const validatePasswordStrength = (password: string): {
 
   // Proveri dužinu
   if (password.length < 8) {
-    feedback.push('Lozinka mora imati minimum 8 karaktera');
+    feedback.push('Password must be at least 8 characters');
   } else if (password.length < 12) {
-    feedback.push('Preporučuje se minimum 12 karaktera');
+    feedback.push('At least 12 characters is recommended');
     score += 1;
   } else if (password.length >= 16) {
     score += 3;
@@ -86,34 +86,34 @@ export const validatePasswordStrength = (password: string): {
   if (/[a-z]/.test(password)) {
     score += 1;
   } else {
-    feedback.push('Dodaj mala slova');
+    feedback.push('Add lowercase letters');
   }
 
   // Proveri velika slova
   if (/[A-Z]/.test(password)) {
     score += 1;
   } else {
-    feedback.push('Dodaj velika slova');
+    feedback.push('Add uppercase letters');
   }
 
   // Proveri brojeve
   if (/[0-9]/.test(password)) {
     score += 1;
   } else {
-    feedback.push('Dodaj brojeve');
+    feedback.push('Add numbers');
   }
 
   // Proveri simbole
   if (/[^a-zA-Z0-9]/.test(password)) {
     score += 2;
   } else {
-    feedback.push('Dodaj specijalne karaktere (!@#$%^&*)');
+    feedback.push('Add special characters (!@#$%^&*)');
   }
 
   // Proveri za česte/lake lozinke
   const commonPasswords = ['password', '123456', 'qwerty', 'admin', 'letmein'];
   if (commonPasswords.some(common => password.toLowerCase().includes(common))) {
-    feedback.push('Lozinka sadrži česte/lake fraze');
+    feedback.push('Password contains common/weak phrases');
     score -= 2;
   }
 

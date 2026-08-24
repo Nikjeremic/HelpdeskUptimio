@@ -1,5 +1,4 @@
 import mongoose from 'mongoose';
-import bcrypt from 'bcryptjs';
 import dotenv from 'dotenv';
 import User from '../models/User';
 import Company from '../models/Company';
@@ -12,12 +11,12 @@ async function createSuperAdmin(): Promise<void> {
   try {
     // Poveži sa bazom
     await mongoose.connect(process.env.MONGODB_URI || '');
-    console.log('✅ Povezan sa bazom');
+    console.log('✅ Connected to database');
 
     // Proveri da li već postoji super admin
     const existingAdmin = await User.findOne({ role: UserRole.SUPER_ADMIN });
     if (existingAdmin) {
-      console.log('⚠️ Super admin već postoji:', existingAdmin.email);
+      console.log('⚠️ Super admin already exists:', existingAdmin.email);
       return;
     }
 
@@ -26,7 +25,8 @@ async function createSuperAdmin(): Promise<void> {
     if (!uptimioCompany) {
       uptimioCompany = new Company({
         name: 'Uptimio',
-        type: 'CLIENT',
+        type: 'SERVICE_PROVIDER',
+        isOwner: true,
         email: 'info@uptimio.com',
         phone: '+381 11 123 4567',
         address: {
@@ -39,18 +39,18 @@ async function createSuperAdmin(): Promise<void> {
         status: 'ACTIVE'
       });
       await uptimioCompany.save();
-      console.log('✅ Kreirana Uptimio kompanija');
+      console.log('✅ Created Uptimio company');
     }
 
-    // Hash lozinku
-    const hashedPassword = await bcrypt.hash('H@do33sokatsui', 12);
+    const { provisionCompanyUploads } = await import('../utils/companyUploads');
+    await provisionCompanyUploads(uptimioCompany);
 
-    // Kreiraj super admin korisnika
+    // Lozinka se hešuje u User pre-save hooku — ne hešuj ovde
     const superAdmin = new User({
       firstName: 'Nikola',
       lastName: 'Jeremic',
       email: 'nikjeremic@uptimio.com',
-      password: hashedPassword,
+      password: 'H@do33sokatsui',
       role: UserRole.SUPER_ADMIN,
       company: uptimioCompany._id,
       status: 'ACTIVE',
@@ -62,14 +62,14 @@ async function createSuperAdmin(): Promise<void> {
     });
 
     await superAdmin.save();
-    console.log('✅ Kreiran super admin korisnik:', superAdmin.email);
+    console.log('✅ Created super admin user:', superAdmin.email);
 
     // Kreiraj i test korisnika
     const testUser = new User({
       firstName: 'Test',
       lastName: 'User',
       email: 'test@uptimio.com',
-      password: await bcrypt.hash('Test123!', 12),
+      password: 'Test123!',
       role: UserRole.END_USER,
       company: uptimioCompany._id,
       status: 'ACTIVE',
@@ -81,17 +81,17 @@ async function createSuperAdmin(): Promise<void> {
     });
 
     await testUser.save();
-    console.log('✅ Kreiran test korisnik:', testUser.email);
+    console.log('✅ Created test user:', testUser.email);
 
-    console.log('\n🎉 Inicijalni korisnici kreirani:');
+    console.log('\n🎉 Initial users created:');
     console.log('Super Admin: nikjeremic@uptimio.com / H@do33sokatsui');
     console.log('Test User: test@uptimio.com / Test123!');
 
   } catch (error) {
-    console.error('❌ Greška:', error);
+    console.error('❌ Error:', error);
   } finally {
     await mongoose.disconnect();
-    console.log('📡 Diskonektovan od baze');
+    console.log('📡 Disconnected from database');
   }
 }
 

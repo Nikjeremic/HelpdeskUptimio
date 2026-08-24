@@ -6,7 +6,14 @@ import {
   updateUser, 
   deleteUser, 
   resetUserPassword,
-  getUsersByCompany 
+  getUsersByCompany,
+  updateMyAvatar,
+  removeMyAvatar,
+  setMyUsername,
+  updateMyNotificationSettings,
+  updateMyTimezone,
+  updateUserUsername,
+  resendVerificationEmail
 } from '../controllers/userController';
 import { protect, authorize } from '../middleware/auth';
 import { UserRole } from '../types';
@@ -16,11 +23,24 @@ const router = express.Router();
 // All routes are protected
 router.use(protect);
 
-// Get all users (client admins, agents, and super admins can view)
-router.get('/', authorize(UserRole.CLIENT_ADMIN, UserRole.SUPER_ADMIN, UserRole.AGENT), getUsers);
+// Own profile (all authenticated users)
+router.put('/me/avatar', updateMyAvatar);
+router.delete('/me/avatar', removeMyAvatar);
+router.put('/me/username', setMyUsername);
+router.put('/me/notification-settings', updateMyNotificationSettings);
+router.put('/me/timezone', updateMyTimezone);
 
-// Get single user (client admins, agents, and super admins can view)
-router.get('/:id', authorize(UserRole.CLIENT_ADMIN, UserRole.SUPER_ADMIN, UserRole.AGENT), getUser);
+// Get all users
+router.get('/', authorize(UserRole.CLIENT_ADMIN, UserRole.AGENT, UserRole.SUPER_ADMIN), getUsers);
+
+// Get users by company (mora biti pre /:id)
+router.get('/company/:companyId', authorize(UserRole.CLIENT_ADMIN, UserRole.SUPER_ADMIN), getUsersByCompany);
+
+// Get single user
+router.get('/:id', authorize(UserRole.CLIENT_ADMIN, UserRole.AGENT, UserRole.SUPER_ADMIN), getUser);
+
+// Username can be changed by a superior after the user sets it once
+router.put('/:id/username', authorize(UserRole.CLIENT_ADMIN, UserRole.AGENT, UserRole.SUPER_ADMIN), updateUserUsername);
 
 // Create new user (client admins and super admins)
 router.post('/', authorize(UserRole.CLIENT_ADMIN, UserRole.SUPER_ADMIN), createUser);
@@ -34,7 +54,7 @@ router.delete('/:id', authorize(UserRole.CLIENT_ADMIN, UserRole.SUPER_ADMIN), de
 // Reset user password (client admins and super admins)
 router.post('/:id/reset-password', authorize(UserRole.CLIENT_ADMIN, UserRole.SUPER_ADMIN), resetUserPassword);
 
-// Get users by company (client admins, agents, and super admins can view)
-router.get('/company/:companyId', authorize(UserRole.CLIENT_ADMIN, UserRole.SUPER_ADMIN, UserRole.AGENT), getUsersByCompany);
+// Resend email verification (client admins and super admins)
+router.post('/:id/resend-verification', authorize(UserRole.CLIENT_ADMIN, UserRole.SUPER_ADMIN), resendVerificationEmail);
 
 export default router;

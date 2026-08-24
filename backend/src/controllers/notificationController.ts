@@ -28,7 +28,7 @@ export const getNotifications = async (req: any, res: Response) => {
       unreadCount
     });
   } catch (error: any) {
-    res.status(500).json({ message: 'Greška pri preuzimanju notifikacija', error: error.message });
+    res.status(500).json({ message: 'Error fetching notifications', error: error.message });
   }
 };
 
@@ -38,12 +38,12 @@ export const markAsRead = async (req: any, res: Response) => {
     const notification = await Notification.findById(req.params.id);
 
     if (!notification) {
-      return res.status(404).json({ message: 'Notifikacija nije pronađena' });
+      return res.status(404).json({ message: 'Notification not found' });
     }
 
     // Proveri da li notifikacija pripada korisniku
     if (String(notification.recipient) !== String(req.user.id)) {
-      return res.status(403).json({ message: 'Nemate pristup ovoj notifikaciji' });
+      return res.status(403).json({ message: 'You do not have access to this notification' });
     }
 
     notification.isRead = true;
@@ -54,7 +54,7 @@ export const markAsRead = async (req: any, res: Response) => {
       data: notification
     });
   } catch (error: any) {
-    res.status(500).json({ message: 'Greška pri označavanju notifikacije', error: error.message });
+    res.status(500).json({ message: 'Error marking notification', error: error.message });
   }
 };
 
@@ -68,10 +68,10 @@ export const markAllAsRead = async (req: any, res: Response) => {
 
     res.status(200).json({
       success: true,
-      message: 'Sve notifikacije su označene kao pročitane'
+      message: 'All notifications marked as read'
     });
   } catch (error: any) {
-    res.status(500).json({ message: 'Greška pri označavanju notifikacija', error: error.message });
+    res.status(500).json({ message: 'Error marking notifications', error: error.message });
   }
 };
 
@@ -81,22 +81,22 @@ export const deleteNotification = async (req: any, res: Response) => {
     const notification = await Notification.findById(req.params.id);
 
     if (!notification) {
-      return res.status(404).json({ message: 'Notifikacija nije pronađena' });
+      return res.status(404).json({ message: 'Notification not found' });
     }
 
     // Proveri da li notifikacija pripada korisniku
     if (String(notification.recipient) !== String(req.user.id)) {
-      return res.status(403).json({ message: 'Nemate pristup ovoj notifikaciji' });
+      return res.status(403).json({ message: 'You do not have access to this notification' });
     }
 
     await Notification.findByIdAndDelete(req.params.id);
 
     res.status(200).json({
       success: true,
-      message: 'Notifikacija je obrisana'
+      message: 'Notification deleted'
     });
   } catch (error: any) {
-    res.status(500).json({ message: 'Greška pri brisanju notifikacije', error: error.message });
+    res.status(500).json({ message: 'Error deleting notification', error: error.message });
   }
 };
 
@@ -113,7 +113,7 @@ export const getUnreadCount = async (req: any, res: Response) => {
       count
     });
   } catch (error: any) {
-    res.status(500).json({ message: 'Greška pri preuzimanju broja notifikacija', error: error.message });
+    res.status(500).json({ message: 'Error fetching notification count', error: error.message });
   }
 };
 

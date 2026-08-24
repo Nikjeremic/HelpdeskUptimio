@@ -32,14 +32,14 @@ export const createAutoTimeEntry = async (ticketId: any, closedBy: any): Promise
     const ticket = await Ticket.findById(ticketId);
     
     if (!ticket) {
-      console.error('Tiket nije pronađen za time tracking');
+      console.error('Ticket not found za time tracking');
       return;
     }
 
     // VAŽNO: Ne kreira se time entry ako tiket nije bio dodeljen nekom agentu
     // (npr. END_USER zatvori tiket koji niko nije preuzeo)
     if (!ticket.assignedTo) {
-      console.log(`⚠️ Tiket ${ticket.ticketNumber} nije dodeljen nikom - TIME ENTRY SE NE KREIRA`);
+      console.log(`⚠️ Ticket ${ticket.ticketNumber} is not assigned to anyone - TIME ENTRY NOT CREATED`);
       return;
     }
 
@@ -96,10 +96,10 @@ export const createAutoTimeEntry = async (ticketId: any, closedBy: any): Promise
         endTime: endTime,
         durationSeconds: roundedSeconds,
         billable: true,
-        note: `Automatski obračunato vreme (zaokruženo na ${roundedMinutes} min)`
+        note: `Automatically calculated time (rounded to ${roundedMinutes} min)`
       });
 
-      console.log(`✅ Time entry kreiran za tiket ${ticket.ticketNumber}: ${roundedMinutes} minuta`);
+      console.log(`✅ Time entry created for ticket ${ticket.ticketNumber}: ${roundedMinutes} minutes`);
       return;
     }
 
@@ -118,13 +118,13 @@ export const createAutoTimeEntry = async (ticketId: any, closedBy: any): Promise
         endTime: assignment.endTime || new Date(),
         durationSeconds: roundedSeconds,
         billable: true,
-        note: `Automatski obračunato vreme (zaokruženo na ${roundedMinutes} min)`
+        note: `Automatically calculated time (rounded to ${roundedMinutes} min)`
       });
 
-      console.log(`✅ Time entry kreiran za tiket ${ticket.ticketNumber}: ${roundedMinutes} minuta (agent: ${assignment.agent})`);
+      console.log(`✅ Time entry created for ticket ${ticket.ticketNumber}: ${roundedMinutes} minutes (agent: ${assignment.agent})`);
     }
   } catch (error) {
-    console.error('Greška pri kreiranju time entry:', error);
+    console.error('Error creating time entry:', error);
     // Ne bacaj grešku - time tracking ne sme da pokvari glavni flow
   }
 };
@@ -140,7 +140,7 @@ export const getTotalTimeForTicket = async (ticketId: string): Promise<number> =
     const totalSeconds = timeEntries.reduce((sum, entry) => sum + entry.durationSeconds, 0);
     return Math.floor(totalSeconds / 60);
   } catch (error) {
-    console.error('Greška pri preuzimanju vremena:', error);
+    console.error('Error fetching time:', error);
     return 0;
   }
 };

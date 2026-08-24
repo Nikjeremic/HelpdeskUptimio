@@ -5,6 +5,7 @@ import {
   getTicket,
   updateTicket,
   deleteTicket,
+  purgeOrphanedTicketsHandler,
   getTicketMessages,
   getTicketActivity,
   sendMessage,
@@ -22,24 +23,26 @@ const router = express.Router();
 
 router.use(protect);
 
+router.delete('/orphaned', authorize(UserRole.SUPER_ADMIN), purgeOrphanedTicketsHandler);
+
 // All authenticated users can get and create tickets
 router.route('/')
-  .get(getTickets) // Returns only user's own tickets for END_USER, approved for AGENT
-  .post(createTicket); // All users can create tickets (END_USER creates as PENDING_APPROVAL)
+  .get(getTickets)
+  .post(createTicket);
 
 router.route('/:id')
-  .get(getTicket) // Users can view their own tickets, client admins/agents can view all
+  .get(getTicket)
   .put(authorize(UserRole.CLIENT_ADMIN, UserRole.AGENT, UserRole.SUPER_ADMIN), updateTicket)
   .delete(authorize(UserRole.CLIENT_ADMIN, UserRole.SUPER_ADMIN), deleteTicket);
 
-// Approval/Rejection routes - CLIENT_ADMIN, AGENT i SUPER_ADMIN
+// Odobravanje/odbijanje - samo CLIENT_ADMIN i SUPER_ADMIN
 router.post('/:id/approve', 
-  authorize(UserRole.CLIENT_ADMIN, UserRole.AGENT, UserRole.SUPER_ADMIN), 
+  authorize(UserRole.CLIENT_ADMIN, UserRole.SUPER_ADMIN), 
   approveTicket
 );
 
 router.post('/:id/reject', 
-  authorize(UserRole.CLIENT_ADMIN, UserRole.AGENT, UserRole.SUPER_ADMIN), 
+  authorize(UserRole.CLIENT_ADMIN, UserRole.SUPER_ADMIN), 
   rejectTicket
 );
 

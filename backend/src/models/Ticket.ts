@@ -158,19 +158,19 @@ const TicketSchema: Schema = new Schema(
 // Auto-generisanje ticket broja i tracking status promena
 TicketSchema.pre<ITicket>('save', async function (next) {
   if (this.isNew) {
-    const count = await mongoose.model('Ticket').countDocuments();
-    this.ticketNumber = `TKT-${String(count + 1).padStart(6, '0')}`;
-    
-    // Dodaj inicijalni status u istoriju
-    if (!this.statusHistory) {
-      this.statusHistory = [];
+    if (!this.ticketNumber) {
+      const count = await mongoose.model('Ticket').countDocuments();
+      this.ticketNumber = `TKT-${String(count + 1).padStart(6, '0')}`;
     }
-    this.statusHistory.push({
-      status: this.status,
-      changedBy: this.createdBy,
-      changedAt: new Date(),
-      note: 'Tiket kreiran'
-    } as IStatusHistory);
+
+    if (!this.statusHistory || this.statusHistory.length === 0) {
+      this.statusHistory = [{
+        status: this.status,
+        changedBy: this.createdBy,
+        changedAt: new Date(),
+        note: 'Ticket created'
+      } as IStatusHistory];
+    }
   } else if (this.isModified('status')) {
     // Ako se status promenio, dodaj u istoriju
     if (!this.statusHistory) {

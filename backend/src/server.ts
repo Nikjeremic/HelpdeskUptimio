@@ -5,8 +5,11 @@ import helmet from 'helmet';
 import morgan from 'morgan';
 import mongoSanitize from 'express-mongo-sanitize';
 import hpp from 'hpp';
+import fs from 'fs';
+import path from 'path';
 import { Server } from 'socket.io';
 import http from 'http';
+import mongoose from 'mongoose';
 import { connectDB } from './config/database';
 import { apiLimiter, speedLimiter } from './middleware/rateLimiter';
 
@@ -20,6 +23,10 @@ import companyRoutes from './routes/companies';
 import userRoutes from './routes/users';
 import notificationRoutes from './routes/notifications';
 import timeTrackingRoutes from './routes/timeTracking';
+import auditRoutes from './routes/audit';
+import invoiceRoutes from './routes/invoices';
+import { initEmailQueue } from './utils/emailQueue';
+import { startInvoiceJobs } from './utils/invoiceJobs';
 
 // Kreiraj Express aplikaciju
 const app: Application = express();
@@ -34,8 +41,13 @@ const io = new Server(server, {
   }
 });
 
+app.set('trust proxy', 1);
+
 // Security Middleware
-app.use(helmet());
+app.use(helmet({
+  crossOriginResourcePolicy: { policy: 'cross-origin' },
+  contentSecurityPolicy: false
+}));
 app.use(cors({ 
   origin: process.env.CORS_ORIGIN || 'http://localhost:3000',
   credentials: true 
@@ -58,19 +70,22 @@ app.use(hpp());
 // Logging
 app.use(morgan('dev'));
 
+const uploadsDir = process.env.UPLOADS_ROOT
+  ? path.resolve(process.env.UPLOADS_ROOT)
+  : path.join(__dirname, '../uploads');
+fs.mkdirSync(uploadsDir, { recursive: true });
+app.use('/uploads', express.static(uploadsDir));
+
 // Poveži sa bazom
 connectDB();
 
-// Rute
-app.get('/', (req, res) => {
-  res.json({ message: 'Helpdesk Uptimio API - Server je aktivan ✅' });
-});
-
 // Health check endpoint
 app.get('/api/health', (req, res) => {
-  res.json({ 
-    status: 'OK',
-    message: 'Helpdesk Uptimio API - Server je aktivan ✅',
+  const mongoReady = mongoose.connection.readyState === 1;
+  res.status(mongoReady ? 200 : 503).json({
+    status: mongoReady ? 'OK' : 'DEGRADED',
+    mongo: mongoReady ? 'connected' : 'disconnected',
+    message: 'Helpdesk Uptimio API - Server is running ✅',
     timestamp: new Date().toISOString(),
     environment: process.env.NODE_ENV || 'development'
   });
@@ -82,23 +97,66 @@ app.use('/api/companies', companyRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/time-tracking', timeTrackingRoutes);
+app.use('/api/audit-logs', auditRoutes);
+app.use('/api/invoices', invoiceRoutes);
+
+function isSpaRequest(reqPath: string): boolean {
+  return !reqPath.startsWith('/api') &&
+    !reqPath.startsWith('/socket.io') &&
+    !reqPath.startsWith('/uploads');
+}
+
+function serveFrontend(): boolean {
+  const frontendPath = process.env.FRONTEND_BUILD_PATH
+    ? path.resolve(process.env.FRONTEND_BUILD_PATH)
+    : path.join(__dirname, '../public');
+  const indexFile = path.join(frontendPath, 'index.html');
+
+  if (!fs.existsSync(indexFile)) {
+    console.warn('⚠️ Frontend build not found:', indexFile);
+    return false;
+  }
+
+  app.use(express.static(frontendPath));
+  app.get('*', (req, res, next) => {
+    if (!isSpaRequest(req.path)) {
+      return next();
+    }
+    res.sendFile(indexFile);
+  });
+  console.log('✅ Frontend served from', frontendPath);
+  return true;
+}
+
+if (process.env.NODE_ENV === 'production') {
+  const served = serveFrontend();
+  if (!served) {
+    app.get('/', (_req, res) => {
+      res.json({ message: 'Helpdesk Uptimio API - Server is running ✅' });
+    });
+  }
+} else {
+  app.get('/', (_req, res) => {
+    res.json({ message: 'Helpdesk Uptimio API - Server is running ✅' });
+  });
+}
 
 // Socket.IO za real-time chat i notifikacije
 io.on('connection', (socket) => {
-  console.log('✅ Korisnik povezan:', socket.id);
+  console.log('✅ User connected:', socket.id);
 
   // Autentifikacija korisnika
   socket.on('authenticate', (userId) => {
     if (userId) {
       socket.join(`user-${userId}`);
-      console.log(`✅ Korisnik ${userId} autentifikovan`);
+      console.log(`✅ User ${userId} authenticated`);
     }
   });
 
   // Join ticket room za chat
   socket.on('join-ticket', (ticketId) => {
     socket.join(`ticket-${ticketId}`);
-    console.log(`Korisnik ${socket.id} se pridružio tiketu ${ticketId}`);
+    console.log(`User ${socket.id} joined ticket ${ticketId}`);
   });
 
   // Send chat message
@@ -111,7 +169,7 @@ io.on('connection', (socket) => {
 
   // Disconnect
   socket.on('disconnect', () => {
-    console.log('❌ Korisnik diskonektovan:', socket.id);
+    console.log('❌ User disconnected:', socket.id);
   });
 });
 
@@ -119,7 +177,11 @@ io.on('connection', (socket) => {
 const PORT = process.env.PORT || 3002;
 
 server.listen(PORT, () => {
-  console.log(`🚀 Server pokrenut na portu ${PORT} u ${process.env.NODE_ENV} modu`);
+  console.log(`🚀 Server started on port ${PORT} in ${process.env.NODE_ENV} mode`);
+  initEmailQueue().catch((error) => {
+    console.warn('⚠️ Email queue failed to start:', error.message);
+  });
+  startInvoiceJobs();
 });
 
 export { io }; 

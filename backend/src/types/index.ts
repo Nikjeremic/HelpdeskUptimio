@@ -12,9 +12,9 @@ export enum UserStatus {
 }
 
 export enum TicketStatus {
-  PENDING_APPROVAL = 'PENDING_APPROVAL', // Čeka odobrenje CLIENT_ADMIN-a
-  REJECTED = 'REJECTED', // Odbijen od strane CLIENT_ADMIN-a
-  NEW = 'NEW', // Odobren, čeka dodelu
+  PENDING_APPROVAL = 'PENDING_APPROVAL', // Waiting for CLIENT_ADMIN approval
+  REJECTED = 'REJECTED', // Rejected by CLIENT_ADMIN
+  NEW = 'NEW', // Approved, waiting for assignment
   OPEN = 'OPEN',
   IN_PROGRESS = 'IN_PROGRESS',
   PENDING = 'PENDING',

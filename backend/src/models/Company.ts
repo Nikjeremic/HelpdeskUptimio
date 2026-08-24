@@ -24,6 +24,41 @@ export interface ICompany extends Document {
     };
   };
   status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
+  logo?: string;
+  icon?: string;
+  branding?: {
+    primaryColor?: string;
+    sidebarColor?: string;
+    sidebarTextColor?: string;
+    buttonTextColor?: string;
+  };
+  billing?: {
+    contactName?: string;
+    hourlyRate?: number;
+    currency?: string;
+    taxId?: string;
+    swiftCode?: string;
+    iban?: string;
+    cardNumber?: string;
+    bankName?: string;
+    correspondentBank1?: string;
+    correspondentBank2?: string;
+    correspondentBank3?: string;
+    correspondentBank4?: string;
+    correspondentBank5?: string;
+    correspondentCountry1?: string;
+    correspondentCountry2?: string;
+    correspondentCountry3?: string;
+    correspondentCountry4?: string;
+    correspondentCountry5?: string;
+    correspondentSwift1?: string;
+    correspondentSwift2?: string;
+    correspondentSwift3?: string;
+    correspondentSwift4?: string;
+    correspondentSwift5?: string;
+    paymentInstructions?: string;
+  };
+  uploadSlug?: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -74,7 +109,7 @@ const CompanySchema: Schema = new Schema(
       },
       defaultLanguage: {
         type: String,
-        default: 'sr'
+        default: 'en'
       },
       businessHours: {
         start: { type: String, default: '09:00' },
@@ -89,6 +124,65 @@ const CompanySchema: Schema = new Schema(
       type: String,
       enum: ['ACTIVE', 'INACTIVE', 'SUSPENDED'],
       default: 'ACTIVE'
+    },
+    logo: {
+      type: String,
+      trim: true
+    },
+    icon: {
+      type: String,
+      trim: true
+    },
+    branding: {
+      primaryColor: {
+        type: String,
+        trim: true
+      },
+      sidebarColor: {
+        type: String,
+        trim: true
+      },
+      sidebarTextColor: {
+        type: String,
+        trim: true
+      },
+      buttonTextColor: {
+        type: String,
+        trim: true
+      }
+    },
+    billing: {
+      contactName: { type: String, trim: true, default: '' },
+      hourlyRate: { type: Number, min: 0, default: 0 },
+      currency: { type: String, trim: true, default: 'USD' },
+      taxId: { type: String, trim: true, default: '' },
+      swiftCode: { type: String, trim: true, default: '' },
+      iban: { type: String, trim: true, default: '' },
+      cardNumber: { type: String, trim: true, default: '' },
+      bankName: { type: String, trim: true, default: '' },
+      correspondentBank1: { type: String, trim: true, default: '' },
+      correspondentBank2: { type: String, trim: true, default: '' },
+      correspondentBank3: { type: String, trim: true, default: '' },
+      correspondentBank4: { type: String, trim: true, default: '' },
+      correspondentBank5: { type: String, trim: true, default: '' },
+      correspondentCountry1: { type: String, trim: true, default: '' },
+      correspondentCountry2: { type: String, trim: true, default: '' },
+      correspondentCountry3: { type: String, trim: true, default: '' },
+      correspondentCountry4: { type: String, trim: true, default: '' },
+      correspondentCountry5: { type: String, trim: true, default: '' },
+      correspondentSwift1: { type: String, trim: true, default: '' },
+      correspondentSwift2: { type: String, trim: true, default: '' },
+      correspondentSwift3: { type: String, trim: true, default: '' },
+      correspondentSwift4: { type: String, trim: true, default: '' },
+      correspondentSwift5: { type: String, trim: true, default: '' },
+      paymentInstructions: { type: String, trim: true, default: '' }
+    },
+    uploadSlug: {
+      type: String,
+      trim: true,
+      lowercase: true,
+      unique: true,
+      sparse: true
     }
   },
   {

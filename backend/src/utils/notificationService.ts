@@ -1,6 +1,8 @@
 import Notification from '../models/Notification';
 import User from '../models/User';
 import { io } from '../server';
+import { findAgentsForCompany, idOf } from './ticketAccess';
+import { UserRole, UserStatus } from '../types';
 
 export interface NotificationData {
   recipientIds?: string[];
@@ -68,37 +70,83 @@ export const sendNotification = async (data: NotificationData) => {
     return notifications;
   } catch (error) {
     console.error('Error sending notification:', error);
-    throw error;
+    return [];
   }
 };
 
 /**
  * Notifikacija za kreiran tiket - role-based
  */
-export const notifyTicketCreated = async (ticket: any) => {
-  const creatorRole = ticket.createdBy.role;
+const notifyAgentsForCompany = async (
+  companyId: string,
+  payload: Omit<NotificationData, 'recipientIds' | 'recipientRole' | 'company'>
+) => {
+  const agents = await findAgentsForCompany(companyId);
+  if (agents.length === 0) return;
 
-  // Ako END_USER kreira tiket → Notifikuj CLIENT_ADMIN-e
-  if (creatorRole === 'END_USER') {
-    await sendNotification({
-      recipientRole: 'CLIENT_ADMIN',
-      company: String(ticket.clientCompany._id || ticket.clientCompany),
-      type: 'APPROVAL_NEEDED',
-      title: '🔔 Novi tiket čeka odobrenje',
-      message: `${ticket.createdBy.firstName} ${ticket.createdBy.lastName} je kreirao tiket: "${ticket.title}"`,
-      relatedTicket: String(ticket._id)
-    });
+  await sendNotification({
+    ...payload,
+    recipientIds: agents.map((agent) => String(agent._id))
+  });
+};
+
+const notifyStaff = async (
+  companyId: string,
+  payload: Omit<NotificationData, 'recipientIds' | 'recipientRole' | 'company'>,
+  options: { includeAgents?: boolean; excludeUserId?: string } = {}
+) => {
+  const recipientIds = new Set<string>();
+
+  const superAdmins = await User.find({
+    role: UserRole.SUPER_ADMIN,
+    status: UserStatus.ACTIVE
+  }).select('_id');
+  superAdmins.forEach((user) => recipientIds.add(String(user._id)));
+
+  const clientAdmins = await User.find({
+    role: UserRole.CLIENT_ADMIN,
+    company: companyId,
+    status: UserStatus.ACTIVE
+  }).select('_id');
+  clientAdmins.forEach((user) => recipientIds.add(String(user._id)));
+
+  if (options.includeAgents) {
+    const agents = await findAgentsForCompany(companyId);
+    agents.forEach((agent) => recipientIds.add(String(agent._id)));
   }
 
-  // Notifikuj i AGENT-e da imaju novi tiket
+  if (options.excludeUserId) {
+    recipientIds.delete(String(options.excludeUserId));
+  }
+
+  if (recipientIds.size === 0) {
+    return;
+  }
+
   await sendNotification({
-    recipientRole: 'AGENT',
-    company: String(ticket.clientCompany._id || ticket.clientCompany),
-    type: 'TICKET_CREATED',
-    title: '🎫 Novi tiket kreiran',
-    message: `Tiket "${ticket.title}" (${ticket.ticketNumber})`,
-    relatedTicket: String(ticket._id)
+    ...payload,
+    recipientIds: Array.from(recipientIds)
   });
+};
+
+export const notifyTicketCreated = async (ticket: any) => {
+  const creatorId = idOf(ticket.createdBy);
+  const companyId = idOf(ticket.clientCompany);
+  const isPending = ticket.status === 'PENDING_APPROVAL';
+
+  await notifyStaff(
+    companyId,
+    {
+      type: isPending ? 'APPROVAL_NEEDED' : 'TICKET_CREATED',
+      title: isPending ? '🔔 New ticket pending approval' : '🎫 New ticket created',
+      message: `${ticket.createdBy.firstName} ${ticket.createdBy.lastName} created ticket: "${ticket.title}"`,
+      relatedTicket: String(ticket._id)
+    },
+    {
+      includeAgents: !isPending,
+      excludeUserId: creatorId
+    }
+  );
 };
 
 /**
@@ -109,19 +157,19 @@ export const notifyTicketApproved = async (ticket: any, approvedBy: any) => {
   await sendNotification({
     recipientIds: [String(ticket.createdBy._id || ticket.createdBy)],
     type: 'TICKET_APPROVED',
-    title: '✅ Tiket odobren',
-    message: `Vaš tiket "${ticket.title}" je odobren i prosleđen tehničkoj podršci`,
+    title: '✅ Ticket approved',
+    message: `Your ticket "${ticket.title}" was approved and sent to technical support`,
     relatedTicket: String(ticket._id)
   });
 
-  // Notifikuj AGENT-e da imaju novi odobren tiket
-  await sendNotification({
-    recipientRole: 'AGENT',
-    company: String(ticket.clientCompany._id || ticket.clientCompany),
+  await notifyStaff(idOf(ticket.clientCompany), {
     type: 'TICKET_APPROVED',
-    title: '🎫 Tiket odobren za rad',
-    message: `CLIENT_ADMIN je odobrio tiket: "${ticket.title}"`,
+    title: '🎫 Ticket approved for work',
+    message: `${approvedBy.firstName || 'Staff'} ${approvedBy.lastName || ''} approved ticket: "${ticket.title}"`.trim(),
     relatedTicket: String(ticket._id)
+  }, {
+    includeAgents: true,
+    excludeUserId: String(approvedBy._id || approvedBy.id || approvedBy)
   });
 };
 
@@ -133,8 +181,8 @@ export const notifyTicketRejected = async (ticket: any, rejectedBy: any, reason:
   await sendNotification({
     recipientIds: [String(ticket.createdBy._id || ticket.createdBy)],
     type: 'TICKET_REJECTED',
-    title: '❌ Tiket odbijen',
-    message: `Vaš tiket "${ticket.title}" je odbijen. Razlog: ${reason}`,
+    title: '❌ Ticket rejected',
+    message: `Your ticket "${ticket.title}" was rejected. Reason: ${reason}`,
     relatedTicket: String(ticket._id)
   });
 };
@@ -147,8 +195,8 @@ export const notifyTicketAssigned = async (ticket: any, assignedTo: any) => {
   await sendNotification({
     recipientIds: [String(assignedTo._id || assignedTo)],
     type: 'TICKET_ASSIGNED',
-    title: '📌 Tiket vam je dodeljen',
-    message: `Tiket "${ticket.title}" (${ticket.ticketNumber}) vam je dodeljen`,
+    title: '📌 Ticket assigned to you',
+    message: `Ticket "${ticket.title}" (${ticket.ticketNumber}) has been assigned to you`,
     relatedTicket: String(ticket._id)
   });
 };
@@ -161,8 +209,8 @@ export const notifyTicketResolved = async (ticket: any) => {
   await sendNotification({
     recipientIds: [String(ticket.createdBy._id || ticket.createdBy)],
     type: 'TICKET_RESOLVED',
-    title: '✅ Tiket rešen',
-    message: `Vaš tiket "${ticket.title}" je označen kao rešen`,
+    title: '✅ Ticket resolved',
+    message: `Your ticket "${ticket.title}" has been marked as resolved`,
     relatedTicket: String(ticket._id)
   });
 };
@@ -187,7 +235,7 @@ export const notifyNewMessage = async (ticket: any, sender: any, message: string
     await sendNotification({
       recipientIds,
       type: 'MESSAGE_RECEIVED',
-      title: '💬 Nova poruka',
+      title: '💬 New message',
       message: `${sender.firstName} ${sender.lastName}: ${message.substring(0, 50)}...`,
       relatedTicket: String(ticket._id)
     });
@@ -202,8 +250,8 @@ export const notifyUserCreated = async (newUser: any, createdBy: any) => {
   await sendNotification({
     recipientIds: [String(newUser._id)],
     type: 'USER_CREATED',
-    title: '👋 Dobrodošli!',
-    message: `Vaš nalog je kreiran. Možete se prijaviti sa svojim email-om.`,
+    title: '👋 Welcome!',
+    message: `Your account has been created. You can sign in with your email.`,
     relatedUser: String(newUser._id)
   });
 
@@ -211,10 +259,10 @@ export const notifyUserCreated = async (newUser: any, createdBy: any) => {
   if (createdBy.role !== 'CLIENT_ADMIN') {
     await sendNotification({
       recipientRole: 'CLIENT_ADMIN',
-      company: String(newUser.company),
+      company: idOf(newUser.company),
       type: 'USER_CREATED',
-      title: '👤 Novi korisnik',
-      message: `Korisnik ${newUser.firstName} ${newUser.lastName} je dodat u kompaniju`,
+      title: '👤 New user',
+      message: `User ${newUser.firstName} ${newUser.lastName} was added to the company`,
       relatedUser: String(newUser._id)
     });
   }

@@ -4,7 +4,9 @@ import {
   getTicketTotalTime,
   getAgentDetailedStats,
   getAgentTimeOnTicket,
-  getMyTimeOnTicket
+  getMyTimeOnTicket,
+  getMyUsageStats,
+  getCompanyEmployeeUsage
 } from '../controllers/timeTrackingController';
 import { protect, authorize } from '../middleware/auth';
 import { UserRole } from '../types';
@@ -12,6 +14,14 @@ import { UserRole } from '../types';
 const router = express.Router();
 
 router.use(protect);
+
+router.get('/me/stats', getMyUsageStats);
+
+router.get(
+  '/company/employees',
+  authorize(UserRole.CLIENT_ADMIN, UserRole.SUPER_ADMIN),
+  getCompanyEmployeeUsage
+);
 
 // SUPER_ADMIN routes - detaljne statistike
 router.get('/agents/stats', 
@@ -24,7 +34,7 @@ router.get('/agents/:agentId/detailed',
   getAgentDetailedStats
 );
 
-// Svi autentifikovani korisnici mogu da vide ukupno vreme za tiket
+// Svi authenticatedi korisnici mogu da vide ukupno vreme za tiket
 router.get('/tickets/:ticketId/total', getTicketTotalTime);
 
 // AGENT vidi svoje vreme na tiketu, SUPER_ADMIN vidi bilo koga

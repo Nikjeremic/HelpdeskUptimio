@@ -49,7 +49,7 @@ export const validateEmail = (email: string): {
 
   // Proveri da li je prazan
   if (!email || email.trim() === '') {
-    errors.push('Email adresa je obavezna');
+    errors.push('Email address is required');
     return { isValid: false, errors, warnings };
   }
 
@@ -58,53 +58,53 @@ export const validateEmail = (email: string): {
 
   // Proveri format
   if (!EMAIL_REGEX.test(email)) {
-    errors.push('Neispravan format email adrese');
+    errors.push('Invalid email address format');
     return { isValid: false, errors, warnings };
   }
 
   // Proveri dužinu
   if (email.length > 254) {
-    errors.push('Email adresa je predugačka (max 254 karaktera)');
+    errors.push('Email address is too long (max 254 characters)');
   }
 
   // Proveri local part (pre @)
   const [localPart, domain] = email.split('@');
   
   if (localPart.length > 64) {
-    errors.push('Lokalni deo email-a je predugačak (max 64 karaktera)');
+    errors.push('Email local part is too long (max 64 characters)');
   }
 
   if (localPart.startsWith('.') || localPart.endsWith('.')) {
-    errors.push('Email ne može početi ili završiti sa tačkom');
+    errors.push('Email cannot start or end with a dot');
   }
 
   if (localPart.includes('..')) {
-    errors.push('Email ne može imati uzastopne tačke');
+    errors.push('Email cannot contain consecutive dots');
   }
 
   // Proveri domen
   if (!domain || domain.length === 0) {
-    errors.push('Email mora imati domen');
+    errors.push('Email must have a domain');
     return { isValid: false, errors, warnings };
   }
 
   if (!domain.includes('.')) {
-    errors.push('Domen mora imati TLD (npr. .com, .rs)');
+    errors.push('Domain must have a TLD (e.g. .com, .rs)');
   }
 
   // Proveri za privremene email adrese
   if (DISPOSABLE_EMAIL_DOMAINS.some(disposable => domain.includes(disposable))) {
-    warnings.push('⚠️ Privremena email adresa - ne preporučuje se');
+    warnings.push('⚠️ Disposable email address - not recommended');
   }
 
   // Proveri za poznate poslovne provajdere
   if (BUSINESS_EMAIL_PROVIDERS.includes(domain)) {
-    warnings.push('💡 Lični email provajder - razmotri korišćenje poslovnog email-a');
+    warnings.push('💡 Personal email provider - consider using a business email');
   }
 
   // Proveri za popularno zloupotrebljene karaktere
   if (email.includes('+')) {
-    warnings.push('💡 Email sadrži "+" alias - može biti korišćen za multiple naloge');
+    warnings.push('💡 Email contains a "+" alias - it may be used for multiple accounts');
   }
 
   const isValid = errors.length === 0;

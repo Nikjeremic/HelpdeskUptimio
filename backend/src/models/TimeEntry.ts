@@ -8,6 +8,7 @@ export interface ITimeEntry extends Document {
   actualSeconds: number; // Realno vreme
   durationSeconds: number; // Billable vreme (zaokruženo na 30 min)
   billable: boolean;
+  invoice?: mongoose.Types.ObjectId;
   note?: string;
   createdAt: Date;
   updatedAt: Date;
@@ -44,6 +45,11 @@ const TimeEntrySchema: Schema = new Schema(
       type: Boolean,
       default: true
     },
+    invoice: {
+      type: Schema.Types.ObjectId,
+      ref: 'Invoice',
+      default: null
+    },
     note: {
       type: String,
       trim: true
@@ -75,5 +81,6 @@ TimeEntrySchema.pre<ITimeEntry>('save', function (next) {
 
 TimeEntrySchema.index({ ticket: 1, agent: 1 });
 TimeEntrySchema.index({ agent: 1, startTime: -1 });
+TimeEntrySchema.index({ invoice: 1 });
 
 export default mongoose.model<ITimeEntry>('TimeEntry', TimeEntrySchema); 
