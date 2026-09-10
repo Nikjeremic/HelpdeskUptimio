@@ -44,6 +44,13 @@ const Layout: React.FC = () => {
       permission: Permission.VIEW_OWN_TICKETS
     },
     {
+      label: 'Projects',
+      icon: 'pi pi-th-large',
+      path: '/projects',
+      badge: null,
+      permission: Permission.VIEW_PROJECTS
+    },
+    {
       label: 'New Ticket',
       icon: 'pi pi-plus-circle',
       path: '/tickets/new',
@@ -100,6 +107,13 @@ const Layout: React.FC = () => {
       permission: Permission.MANAGE_BILLING
     },
     {
+      label: 'Deals',
+      icon: 'pi pi-briefcase',
+      path: '/deals',
+      badge: null,
+      permission: Permission.VIEW_DEALS
+    },
+    {
       label: 'Profile',
       icon: 'pi pi-user',
       path: '/profile',
@@ -136,6 +150,9 @@ const Layout: React.FC = () => {
   const isActiveRoute = (path: string) => {
     if (path === '/tickets') {
       return location.pathname === '/tickets' || /^\/tickets\/(?!new$)[^/]+$/.test(location.pathname);
+    }
+    if (path === '/projects') {
+      return location.pathname === '/projects' || location.pathname.startsWith('/projects/');
     }
     if (path === '/invoices') {
       return location.pathname === '/invoices';
@@ -303,6 +320,7 @@ const Layout: React.FC = () => {
                 {menuItems.find(item => item.path === location.pathname)?.label ||
                  (location.pathname === '/profile' ? 'Profile' :
                  location.pathname.startsWith('/tickets/') ? 'Ticket' :
+                 location.pathname.startsWith('/projects') ? 'Projects' :
                  location.pathname.startsWith('/audit-logs') ? 'Audit log' :
                  'Dashboard')}
               </span>

@@ -13,7 +13,11 @@ const ACTION_LABELS: Record<string, string> = {
   COMPANY_DELETED: 'Company deleted',
   TICKETS_EXPORTED: 'Tickets exported',
   TICKETS_IMPORTED: 'Tickets imported',
-  ACCOUNT_LOCKED: 'Account locked'
+  ACCOUNT_LOCKED: 'Account locked',
+  PROJECTS_TRIAL_STARTED: 'Projects demo started',
+  PROJECTS_EXPORTED: 'Projects exported',
+  PROJECTS_IMPORTED: 'Projects imported',
+  PROJECTS_DELETED: 'Projects deleted'
 };
 
 const AuditLog: React.FC = () => {

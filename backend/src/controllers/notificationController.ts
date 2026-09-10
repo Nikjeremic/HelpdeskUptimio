@@ -14,6 +14,10 @@ export const getNotifications = async (req: any, res: Response) => {
     const notifications = await Notification.find(filter)
       .populate('relatedTicket', 'ticketNumber title')
       .populate('relatedUser', 'firstName lastName')
+      .populate('relatedProject', 'name')
+      .populate('relatedTask', 'title')
+      .populate('relatedDeal', 'name')
+      .populate('relatedInvoice', 'invoiceNumberStr')
       .sort({ createdAt: -1 })
       .limit(parseInt(limit));
 

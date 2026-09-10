@@ -359,7 +359,7 @@ export const getUser = async (req: any, res: Response) => {
 // Create new user
 export const createUser = async (req: any, res: Response) => {
   try {
-    const { firstName, lastName, email, username, role, company, status, phone, timezone, language, allowedCompanies, canViewAllCompanies, canViewInvoices } = req.body;
+    const { firstName, lastName, email, username, role, company, status, phone, timezone, language, allowedCompanies, canViewAllCompanies, canViewInvoices, canViewDeals } = req.body;
 
     // Debug logging
     console.log('📝 Create user request:', {
@@ -472,6 +472,7 @@ export const createUser = async (req: any, res: Response) => {
       allowedCompanies: Array.isArray(allowedCompanies) ? allowedCompanies : undefined,
       canViewAllCompanies: !!canViewAllCompanies,
       canViewInvoices: req.user.role === 'SUPER_ADMIN' && (role || 'END_USER') === 'CLIENT_ADMIN' && !!canViewInvoices,
+      canViewDeals: req.user.role === 'SUPER_ADMIN' && (role || 'END_USER') === 'CLIENT_ADMIN' && !!canViewDeals,
       emailVerified: false
     });
 
@@ -575,14 +576,23 @@ export const updateUser = async (req: any, res: Response) => {
     }
     if (req.user.role !== 'SUPER_ADMIN') {
       delete updateData.canViewInvoices;
+      delete updateData.canViewDeals;
     } else {
       const nextRole = updateData.role || existingUser.role;
       if (nextRole !== 'CLIENT_ADMIN') {
         updateData.canViewInvoices = false;
-      } else if ('canViewInvoices' in updateData) {
-        updateData.canViewInvoices = !!updateData.canViewInvoices;
+        updateData.canViewDeals = false;
       } else {
-        delete updateData.canViewInvoices;
+        if ('canViewInvoices' in updateData) {
+          updateData.canViewInvoices = !!updateData.canViewInvoices;
+        } else {
+          delete updateData.canViewInvoices;
+        }
+        if ('canViewDeals' in updateData) {
+          updateData.canViewDeals = !!updateData.canViewDeals;
+        } else {
+          delete updateData.canViewDeals;
+        }
       }
     }
 

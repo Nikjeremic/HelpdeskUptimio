@@ -9,9 +9,17 @@ import { Dropdown } from 'primereact/dropdown';
 import { InputSwitch } from 'primereact/inputswitch';
 import { companyService, Company } from '../services/companyService';
 import { invoiceService, HoursPreview } from '../services/invoiceService';
+import { dealService, Deal } from '../services/dealService';
+import {
+  PROJECTS_MONTHLY_FEE,
+  companyBillsProjectsModule,
+  isProjectsMonthlyItem,
+  projectsMonthlyItem
+} from '../utils/projectsBilling';
+import { dealAmount, dealToInvoiceItem, isDealItem } from '../utils/dealsBilling';
 import './CreateInvoice.css';
 
-interface ItemRow { description: string; quantity: number | null; unitPrice: number | null; }
+interface ItemRow { code?: string; description: string; quantity: number | null; unitPrice: number | null; }
 
 const CreateInvoice: React.FC = () => {
   const [mode, setMode] = useState<'manual' | 'hours'>('manual');
@@ -39,6 +47,7 @@ const CreateInvoice: React.FC = () => {
   const [fromDate, setFromDate] = useState<Date | null>(null);
   const [toDate, setToDate] = useState<Date | null>(null);
   const [hoursPreview, setHoursPreview] = useState<HoursPreview | null>(null);
+  const [deals, setDeals] = useState<Deal[]>([]);
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState('');
   const [error, setError] = useState('');
@@ -46,6 +55,12 @@ const CreateInvoice: React.FC = () => {
   const fromHours = mode === 'hours';
   const clientCompanies = companies.filter((c) => !c.isOwner && c.type !== 'SERVICE_PROVIDER');
   const companyOptions = clientCompanies.map((c) => ({ label: `${c.name} (${c.email})`, value: c._id }));
+  const selectedCompany = companies.find((company) => company._id === clientCompanyId);
+  const canAddProjectsFee = companyBillsProjectsModule(selectedCompany);
+  const projectsFeeOnInvoice = items.some((item) => isProjectsMonthlyItem(item));
+  const activeDeals = deals.filter((deal) => deal.status === 'ACTIVE');
+  const isAddonItem = (item: { code?: string; description?: string }) =>
+    isProjectsMonthlyItem(item) || isDealItem(item);
   const displayTotal = fromHours ? (hoursPreview?.amount || 0) : items.reduce((sum, it) => sum + ((it.quantity || 0) * (it.unitPrice || 0)), 0);
 
   useEffect(() => {
@@ -80,12 +95,48 @@ const CreateInvoice: React.FC = () => {
     setClientPhone(company.phone || '');
     setClientTaxId(company.billing?.taxId || '');
     setHoursPreview(null);
+    setItems((prev) => {
+      const kept = prev.filter((item) => !isProjectsMonthlyItem(item) && !isDealItem(item));
+      return kept.length ? kept : [{ description: '', quantity: 1, unitPrice: 0 }];
+    });
   }, [clientCompanyId, companies]);
+
+  useEffect(() => {
+    if (!clientCompanyId) {
+      setDeals([]);
+      return;
+    }
+    dealService.list(clientCompanyId, 'ACTIVE')
+      .then(setDeals)
+      .catch(() => setDeals([]));
+  }, [clientCompanyId]);
 
   const addItem = () => setItems((prev) => [...prev, { description: '', quantity: 1, unitPrice: 0 }]);
   const removeItem = (idx: number) => setItems((prev) => prev.filter((_, i) => i !== idx));
   const setItem = (idx: number, key: keyof ItemRow, value: any) =>
     setItems((prev) => prev.map((it, i) => (i === idx ? { ...it, [key]: value } : it)));
+
+  const addDealItem = (deal: Deal) => {
+    const row = dealToInvoiceItem(deal);
+    setItems((prev) => {
+      if (prev.some((item) => item.code === row.code)) {
+        return prev;
+      }
+      const placeholder = prev.length === 1 && !prev[0].description && !prev[0].unitPrice;
+      return placeholder ? [row] : [...prev, row];
+    });
+  };
+
+  const addProjectsItem = () => {
+    const fee = projectsMonthlyItem();
+    setItems((prev) => {
+      if (prev.some((item) => isProjectsMonthlyItem(item))) {
+        return prev;
+      }
+      const placeholder = prev.length === 1 && !prev[0].description && !prev[0].unitPrice;
+      return placeholder ? [fee] : [...prev, fee];
+    });
+  };
 
   const loadHoursPreview = async () => {
     if (!clientCompanyId) {
@@ -102,7 +153,7 @@ const CreateInvoice: React.FC = () => {
       );
       setHoursPreview(preview);
       if (preview.missingRate) {
-        setError('Set an hourly rate on this company before generating from hours');
+        setError(preview.missingRateReason || 'Set an hourly rate on this company before generating from hours');
       }
     } catch (e: any) {
       setError(e.response?.data?.message || 'Failed to preview hours');
@@ -154,6 +205,7 @@ const CreateInvoice: React.FC = () => {
           clientPhone,
           clientTaxId,
           items: items.map((i) => ({
+            code: i.code,
             description: i.description,
             quantity: i.quantity || 0,
             unitPrice: i.unitPrice || 0
@@ -302,14 +354,47 @@ const CreateInvoice: React.FC = () => {
                   </div>
                 </div>
                 {hoursPreview.items.length > 0 ? (
-                  hoursPreview.items.map((item) => (
-                    <div key={item.description} className="hours-preview-row">
+                  hoursPreview.items.map((item, index) => (
+                    <div key={`${item.code || item.description}-${index}`} className="hours-preview-row">
                       <span>{item.description}</span>
-                      <span>{item.quantity}h × {item.unitPrice}</span>
+                      <span>
+                        {isAddonItem(item)
+                          ? item.amount.toLocaleString('en-US', { style: 'currency', currency: hoursPreview.currency })
+                          : `${item.quantity}h × ${item.unitPrice}`}
+                      </span>
                     </div>
                   ))
                 ) : (
-                  <p className="hours-empty">No unbilled hours in this period.</p>
+                  <p className="hours-empty">
+                    {hoursPreview.support
+                      ? 'No extra hours to bill. Time in the support package is covered by the deal.'
+                      : 'No unbilled hours in this period.'}
+                  </p>
+                )}
+                {hoursPreview.support && (
+                  <p className="hours-fee-note">
+                    Support package {hoursPreview.support.usedHours}/{hoursPreview.support.includedHours}h used
+                    {hoursPreview.support.periodLabel ? ` (${hoursPreview.support.periodLabel})` : ''}.
+                    {hoursPreview.support.overageHours > 0
+                      ? ` ${hoursPreview.support.overageHours}h overage at ${hoursPreview.support.overageRate.toLocaleString('en-US', { style: 'currency', currency: hoursPreview.currency })}/h.`
+                      : ` ${hoursPreview.support.remainingHours}h remaining in the package.`}
+                  </p>
+                )}
+                {hoursPreview.projectsFee?.included && (
+                  <p className="hours-fee-note">Projects monthly fee ($29) was added automatically.</p>
+                )}
+                {hoursPreview.projectsFee?.eligible && hoursPreview.projectsFee.alreadyBilled && (
+                  <p className="hours-fee-note">Projects fee was already invoiced this month.</p>
+                )}
+                {!!hoursPreview.deals?.included && (
+                  <p className="hours-fee-note">
+                    {hoursPreview.deals.included === 1
+                      ? '1 deal was added automatically.'
+                      : `${hoursPreview.deals.included} deals were added automatically.`}
+                  </p>
+                )}
+                {!!hoursPreview.deals?.skipped && !hoursPreview.deals.included && (
+                  <p className="hours-fee-note">Active deals were already invoiced this month.</p>
                 )}
               </div>
             ) : (
@@ -395,11 +480,50 @@ const CreateInvoice: React.FC = () => {
                     <InputText placeholder="Service description" value={it.description} onChange={(e) => setItem(idx, 'description', e.target.value)} />
                     <InputNumber placeholder="Qty" value={it.quantity} onValueChange={(e) => setItem(idx, 'quantity', e.value ?? 0)} min={0} />
                     <InputNumber placeholder="Unit price" value={it.unitPrice} onValueChange={(e) => setItem(idx, 'unitPrice', e.value ?? 0)} mode="currency" currency="USD" locale="en-US" min={0} />
-                    <Button type="button" icon="pi pi-trash" severity="danger" text rounded onClick={() => removeItem(idx)} disabled={items.length === 1} />
+                    <Button
+                      type="button"
+                      icon="pi pi-trash"
+                      className="p-button-danger p-button-sm p-button-rounded compact-action-btn"
+                      onClick={() => removeItem(idx)}
+                      disabled={items.length === 1}
+                    />
                   </div>
                 ))}
               </div>
-              <Button type="button" icon="pi pi-plus" label="Add item" onClick={addItem} outlined className="add-item-btn" />
+              <div className="items-actions">
+                <Button
+                  type="button"
+                  icon="pi pi-plus"
+                  label="Add item"
+                  onClick={addItem}
+                  className="p-button-secondary add-item-btn"
+                />
+                {canAddProjectsFee && !projectsFeeOnInvoice && (
+                  <Button
+                    type="button"
+                    icon="pi pi-th-large"
+                    label={`Add Projects ($${PROJECTS_MONTHLY_FEE})`}
+                    onClick={addProjectsItem}
+                    className="new-ticket-btn add-item-btn"
+                  />
+                )}
+                {activeDeals.map((deal) => {
+                  const row = dealToInvoiceItem(deal);
+                  if (items.some((item) => item.code === row.code)) {
+                    return null;
+                  }
+                  return (
+                    <Button
+                      key={deal._id}
+                      type="button"
+                      icon="pi pi-briefcase"
+                      label={`Add ${deal.name} (${dealAmount(deal).toLocaleString('en-US', { style: 'currency', currency: 'USD' })})`}
+                      onClick={() => addDealItem(deal)}
+                      className="new-ticket-btn add-item-btn"
+                    />
+                  );
+                })}
+              </div>
             </section>
           </>
         )}

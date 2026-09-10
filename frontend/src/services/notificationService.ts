@@ -5,13 +5,19 @@ export interface AppNotification {
   recipient: string;
   recipientRole: string;
   company: string;
-  type: 'TICKET_CREATED' | 'TICKET_APPROVED' | 'TICKET_REJECTED' | 'TICKET_ASSIGNED' | 
+        type: 'TICKET_CREATED' | 'TICKET_APPROVED' | 'TICKET_REJECTED' | 'TICKET_ASSIGNED' | 
         'TICKET_UPDATED' | 'TICKET_RESOLVED' | 'USER_CREATED' | 'USER_UPDATED' | 
-        'MESSAGE_RECEIVED' | 'APPROVAL_NEEDED';
+        'MESSAGE_RECEIVED' | 'APPROVAL_NEEDED' | 'PROJECT_MENTION' | 'PROJECT_TASK_UPDATED' |
+        'DEAL_CREATED' | 'DEAL_UPDATED' | 'DEAL_DELETED' |
+        'INVOICE_CREATED' | 'INVOICE_PAID';
   title: string;
   message: string;
   relatedTicket?: any;
   relatedUser?: any;
+  relatedProject?: any;
+  relatedTask?: any;
+  relatedDeal?: any;
+  relatedInvoice?: any;
   isRead: boolean;
   createdAt: string;
 }

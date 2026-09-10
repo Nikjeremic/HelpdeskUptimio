@@ -11,6 +11,7 @@ const CLIENT_BILLING_KEYS = ['contactName', 'hourlyRate', 'currency', 'taxId'] a
 
 const ISSUER_BILLING_KEYS = [
   ...CLIENT_BILLING_KEYS,
+  'issuer',
   'swiftCode',
   'iban',
   'cardNumber',
@@ -71,11 +72,16 @@ export const formatCompanyAddressLine = (company?: ICompany | null): string => {
   ].filter(Boolean).join(', ');
 };
 
+export const issuerDisplayName = (owner?: ICompany | null): string => {
+  const billing = owner?.billing || {};
+  return str(billing.issuer) || str(billing.contactName) || str(owner?.name) || '';
+};
+
 export const issuerSnapshotFromCompany = (owner: ICompany) => {
   const billing = owner.billing || {};
   return {
-    issuerName: billing.contactName || owner.name || 'Uptimio',
-    issuerCompany: owner.name || 'Uptimio',
+    issuerName: issuerDisplayName(owner),
+    issuerCompany: owner.name || '',
     issuerAddress: owner.address?.street || '',
     issuerCity: owner.address?.city || '',
     issuerState: owner.address?.state || '',

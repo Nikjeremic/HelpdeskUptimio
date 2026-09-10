@@ -8,7 +8,14 @@ const TITLE_BY_TYPE: Record<string, string> = {
   TICKET_RESOLVED: '✅ Ticket resolved',
   USER_CREATED: '👤 New user',
   USER_UPDATED: '👤 User updated',
-  MESSAGE_RECEIVED: '💬 New message'
+  MESSAGE_RECEIVED: '💬 New message',
+    PROJECT_MENTION: 'Uptimio Projects',
+  PROJECT_TASK_UPDATED: 'Uptimio Projects',
+  DEAL_CREATED: 'Uptimio Deal',
+  DEAL_UPDATED: 'Uptimio Deal',
+  DEAL_DELETED: 'Uptimio Deal',
+  INVOICE_CREATED: 'New invoice',
+  INVOICE_PAID: 'Invoice paid'
 };
 
 const MESSAGE_REPLACEMENTS: Array<[RegExp, string]> = [

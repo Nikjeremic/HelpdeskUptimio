@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Button } from 'primereact/button';
+import { InputSwitch } from 'primereact/inputswitch';
 import { companyService, Company } from '../services/companyService';
 import { userService, User } from '../services/userService';
 import Dialog from '../components/Dialog';
@@ -8,6 +9,7 @@ import { Permission } from '../utils/permissions';
 import { readImageAsDataUrl } from '../utils/imageFile';
 import { getAssetUrl } from '../utils/assets';
 import { UPTIMIO_BRAND, contrastTextOn } from '../utils/brand';
+import { getProjectsAccess, formatProjectsTrialLabel } from '../utils/projectsAccess';
 import { useAuth } from '../context/AuthContext';
 import { UserRole } from '../types';
 import './CompanyManagement.css';
@@ -19,6 +21,7 @@ type CorrespondentBank = { bank: string; swift: string; country: string };
 const emptyCorrespondent = (): CorrespondentBank => ({ bank: '', swift: '', country: '' });
 
 const emptyBilling = () => ({
+  issuer: '',
   contactName: '',
   hourlyRate: 0,
   currency: 'USD',
@@ -67,6 +70,24 @@ const billingWithCorrespondents = (
   return { ...billing, ...next };
 };
 
+const projectsModuleHint = (company: Company | null) => {
+  if (!company || company.isOwner) {
+    return 'Always on for the system company';
+  }
+  const access = getProjectsAccess(company);
+  if (access.kind === 'trial') {
+    const trial = formatProjectsTrialLabel(access.endsAt);
+    return `Demo active — ${trial.label} (until ${trial.dateLabel}). Toggle on to unlock permanently.`;
+  }
+  if (access.kind === 'expired') {
+    return 'The 7-day demo has ended. Toggle on to unlock permanently.';
+  }
+  if (access.kind === 'hidden') {
+    return 'The client hid Projects from their menu. Toggle on to unlock it for them.';
+  }
+  return 'Unlock the Projects Kanban, or the client admin can start a 7-day demo from Projects.';
+};
+
 const CompanyManagement: React.FC = () => {
   const { user, refreshUser } = useAuth();
   const [companies, setCompanies] = useState<Company[]>([]);
@@ -86,7 +107,17 @@ const CompanyManagement: React.FC = () => {
   const [deleteTickets, setDeleteTickets] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [ticketBusy, setTicketBusy] = useState(false);
+  const [projectBusy, setProjectBusy] = useState(false);
+  const [projectsPurgeTarget, setProjectsPurgeTarget] = useState<{
+    company: Company;
+    projectCount: number;
+    taskCount: number;
+    fileCount: number;
+  } | null>(null);
+  const [disableProjectsModule, setDisableProjectsModule] = useState(true);
   const importInputRef = useRef<HTMLInputElement>(null);
+  const importProjectsInputRef = useRef<HTMLInputElement>(null);
+  const importProjectsCompanyIdRef = useRef<string | null>(null);
   const [importCompanyId, setImportCompanyId] = useState<string | null>(null);
   const [dialog, setDialog] = useState<{
     isOpen: boolean;
@@ -120,6 +151,7 @@ const CompanyManagement: React.FC = () => {
     sidebarColor: '',
     sidebarTextColor: '',
     buttonTextColor: '',
+    projectsEnabled: false,
     billing: emptyBilling()
   });
   const [correspondents, setCorrespondents] = useState<CorrespondentBank[]>([]);
@@ -165,7 +197,10 @@ const CompanyManagement: React.FC = () => {
           sidebarTextColor: formData.sidebarTextColor || undefined,
           buttonTextColor: formData.buttonTextColor || undefined
         },
-        billing: billingWithCorrespondents(formData.billing, correspondents)
+        billing: billingWithCorrespondents(formData.billing, correspondents),
+        modules: user?.role === UserRole.SUPER_ADMIN
+          ? { projects: formData.projectsEnabled }
+          : undefined
       };
 
       if (editingCompany) {
@@ -214,8 +249,10 @@ const CompanyManagement: React.FC = () => {
       sidebarColor: company.branding?.sidebarColor || '',
       sidebarTextColor: company.branding?.sidebarTextColor || '',
       buttonTextColor: company.branding?.buttonTextColor || '',
+      projectsEnabled: Boolean(company.isOwner || company.modules?.projects),
       billing: {
         ...emptyBilling(),
+        issuer: company.billing?.issuer || (company.isOwner ? (company.billing?.contactName || '') : ''),
         contactName: company.billing?.contactName || '',
         hourlyRate: company.billing?.hourlyRate || 0,
         currency: company.billing?.currency || 'USD',
@@ -337,6 +374,93 @@ const CompanyManagement: React.FC = () => {
     }
   };
 
+  const companySlug = (company: Company) =>
+    company.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'company';
+
+  const handleExportProjects = async (company: Company) => {
+    try {
+      setProjectBusy(true);
+      const payload = await companyService.exportProjects(company._id);
+      const date = new Date().toISOString().slice(0, 10);
+      downloadJson(payload, `projects-${companySlug(company)}-${date}.json`);
+    } catch (error: any) {
+      setDialog({
+        isOpen: true,
+        type: 'alert',
+        variant: 'danger',
+        title: 'Export failed',
+        message: error.response?.data?.message || 'Error exporting projects.',
+        onConfirm: () => setDialog({ ...dialog, isOpen: false })
+      });
+    } finally {
+      setProjectBusy(false);
+    }
+  };
+
+  const handleDeleteProjectsClick = async (company: Company) => {
+    try {
+      setProjectBusy(true);
+      const stats = await companyService.getProjectDataStats(company._id);
+      setDisableProjectsModule(true);
+      setProjectsPurgeTarget({ company, ...stats });
+    } catch (error: any) {
+      setDialog({
+        isOpen: true,
+        type: 'alert',
+        variant: 'danger',
+        title: 'Could not load projects',
+        message: error.response?.data?.message || 'Error loading project data.',
+        onConfirm: () => setDialog({ ...dialog, isOpen: false })
+      });
+    } finally {
+      setProjectBusy(false);
+    }
+  };
+
+  const confirmDeleteProjects = async () => {
+    if (!projectsPurgeTarget) return;
+    try {
+      setProjectBusy(true);
+      const result = await companyService.deleteProjects(projectsPurgeTarget.company._id, disableProjectsModule);
+      setProjectsPurgeTarget(null);
+      if (editingCompany?._id === projectsPurgeTarget.company._id && disableProjectsModule) {
+        setFormData((prev) => ({ ...prev, projectsEnabled: false }));
+        setEditingCompany((prev) =>
+          prev
+            ? {
+                ...prev,
+                modules: {
+                  ...(prev.modules || {}),
+                  projects: false,
+                  projectsHidden: true
+                }
+              }
+            : prev
+        );
+      }
+      await loadData();
+      setDialog({
+        isOpen: true,
+        type: 'alert',
+        variant: 'success',
+        title: 'Projects deleted',
+        message: `Removed ${result.projectCount} projects, ${result.taskCount} tasks, and ${result.fileCount} files from disk.`,
+        onConfirm: () => setDialog({ ...dialog, isOpen: false })
+      });
+    } catch (error: any) {
+      setDialog({
+        isOpen: true,
+        type: 'alert',
+        variant: 'danger',
+        title: 'Delete failed',
+        message: error.response?.data?.message || 'Error deleting projects.',
+        onConfirm: () => setDialog({ ...dialog, isOpen: false })
+      });
+    } finally {
+      setProjectBusy(false);
+    }
+  };
+
   const handleImportClick = (companyId: string) => {
     setImportCompanyId(companyId);
     importInputRef.current?.click();
@@ -376,6 +500,68 @@ const CompanyManagement: React.FC = () => {
     } finally {
       setTicketBusy(false);
       setImportCompanyId(null);
+    }
+  };
+
+  const handleImportProjectsClick = (companyId: string) => {
+    importProjectsCompanyIdRef.current = companyId;
+    importProjectsInputRef.current?.click();
+  };
+
+  const handleImportProjectsFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    const companyId = importProjectsCompanyIdRef.current;
+    event.target.value = '';
+
+    if (!file || !companyId) {
+      return;
+    }
+
+    try {
+      setProjectBusy(true);
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      const payload =
+        parsed?.kind === 'uptimio-projects' || Array.isArray(parsed?.projects)
+          ? parsed
+          : parsed?.data;
+      const result = await companyService.importProjects(companyId, payload);
+      if (result.imported > 0 && editingCompany?._id === companyId) {
+        setFormData((prev) => ({ ...prev, projectsEnabled: true }));
+        setEditingCompany((prev) =>
+          prev
+            ? {
+                ...prev,
+                modules: {
+                  ...(prev.modules || {}),
+                  projects: true,
+                  projectsHidden: false
+                }
+              }
+            : prev
+        );
+      }
+      await loadData();
+      setDialog({
+        isOpen: true,
+        type: 'alert',
+        variant: 'success',
+        title: 'Import complete',
+        message: `Imported ${result.imported} projects, ${result.tasksImported} tasks${result.filesImported ? `, ${result.filesImported} files` : ''}${result.skipped ? `, skipped ${result.skipped}` : ''}.`,
+        onConfirm: () => setDialog({ ...dialog, isOpen: false })
+      });
+    } catch (error: any) {
+      setDialog({
+        isOpen: true,
+        type: 'alert',
+        variant: 'danger',
+        title: 'Import failed',
+        message: error.response?.data?.message || error.message || 'Invalid JSON file or import error.',
+        onConfirm: () => setDialog({ ...dialog, isOpen: false })
+      });
+    } finally {
+      setProjectBusy(false);
+      importProjectsCompanyIdRef.current = null;
     }
   };
 
@@ -499,6 +685,7 @@ const CompanyManagement: React.FC = () => {
       sidebarColor: '',
       sidebarTextColor: '',
       buttonTextColor: '',
+      projectsEnabled: false,
       billing: emptyBilling()
     });
     setCorrespondents([]);
@@ -576,6 +763,7 @@ const CompanyManagement: React.FC = () => {
                   <div className="company-title-text">
                     <h3>
                       {company.name}
+                      {company.isOwner && <span className="system-badge">System</span>}
                       {company.branding?.primaryColor && (
                         <span
                           className="company-color-dot"
@@ -644,6 +832,24 @@ const CompanyManagement: React.FC = () => {
                     title="Import tickets"
                   />
                 </RoleGuard>
+                {user?.role === UserRole.SUPER_ADMIN && !company.isOwner && (
+                  <>
+                    <Button
+                      icon="pi pi-th-large"
+                      className="p-button-secondary p-button-sm p-button-rounded compact-action-btn"
+                      onClick={() => handleExportProjects(company)}
+                      disabled={projectBusy}
+                      title="Export projects and tasks"
+                    />
+                    <Button
+                      icon="pi pi-file-import"
+                      className="p-button-secondary p-button-sm p-button-rounded compact-action-btn"
+                      onClick={() => handleImportProjectsClick(company._id)}
+                      disabled={projectBusy}
+                      title="Import projects JSON"
+                    />
+                  </>
+                )}
                 <RoleGuard permissions={[Permission.DELETE_COMPANIES]}>
                   {!company.isOwner && (
                     <Button
@@ -666,6 +872,13 @@ const CompanyManagement: React.FC = () => {
         accept="application/json,.json"
         hidden
         onChange={handleImportFile}
+      />
+      <input
+        ref={importProjectsInputRef}
+        type="file"
+        accept="application/json,.json"
+        hidden
+        onChange={handleImportProjectsFile}
       />
 
       {deleteTarget && (
@@ -731,6 +944,66 @@ const CompanyManagement: React.FC = () => {
         </div>
       )}
 
+      {projectsPurgeTarget && (
+        <div className="modal-overlay">
+          <div className="modal delete-company-modal">
+            <div className="modal-header">
+              <div className="modal-header-icon">
+                <i className="pi pi-th-large"></i>
+              </div>
+              <div className="app-modal-header-text">
+                <h2>Delete project data</h2>
+                <p>This removes boards, tasks, comments, and uploaded files from disk.</p>
+              </div>
+              <button
+                type="button"
+                className="close-btn"
+                onClick={() => setProjectsPurgeTarget(null)}
+                aria-label="Close"
+              >
+                <i className="pi pi-times"></i>
+              </button>
+            </div>
+            <div className="modal-form">
+              <p>
+                Permanently delete Projects data for <strong>{projectsPurgeTarget.company.name}</strong>?
+              </p>
+              <p>
+                {projectsPurgeTarget.projectCount} projects, {projectsPurgeTarget.taskCount} tasks, {projectsPurgeTarget.fileCount} files.
+              </p>
+              <small>Export the JSON first if you want to keep a copy. This cannot be undone.</small>
+              <label className="delete-tickets-check">
+                <input
+                  type="checkbox"
+                  checked={disableProjectsModule}
+                  onChange={(e) => setDisableProjectsModule(e.target.checked)}
+                />
+                <span>Also turn off the Projects module for this company</span>
+              </label>
+              <div className="modal-actions">
+                <Button
+                  type="button"
+                  label="Cancel"
+                  icon="pi pi-times"
+                  className="cancel-btn p-button-secondary"
+                  onClick={() => setProjectsPurgeTarget(null)}
+                  disabled={projectBusy}
+                />
+                <Button
+                  type="button"
+                  label="Delete project data"
+                  icon="pi pi-trash"
+                  className="p-button-danger"
+                  onClick={confirmDeleteProjects}
+                  loading={projectBusy}
+                  disabled={projectsPurgeTarget.projectCount === 0 && projectsPurgeTarget.taskCount === 0 && projectsPurgeTarget.fileCount === 0}
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       <Dialog
         isOpen={dialog.isOpen}
         type={dialog.type}
@@ -752,7 +1025,13 @@ const CompanyManagement: React.FC = () => {
               </div>
               <div className="app-modal-header-text">
                 <h2>{editingCompany ? 'Edit Company' : 'Add Company'}</h2>
-                <p>{editingCompany ? 'Update company details, colors and branding' : 'Fill out the form to create a new company'}</p>
+                <p>
+                  {editingCompany?.isOwner
+                    ? 'System company — invoices and deals use the Issuer field, not the company name'
+                    : editingCompany
+                      ? 'Update company details, colors and branding'
+                      : 'Fill out the form to create a new company'}
+                </p>
               </div>
               <button
                 type="button"
@@ -774,7 +1053,70 @@ const CompanyManagement: React.FC = () => {
                   placeholder="Company name"
                   required
                 />
+                {editingCompany?.isOwner && (
+                  <small className="field-hint">Internal name. Not printed on invoices or deals.</small>
+                )}
               </div>
+
+              {editingCompany?.isOwner && (
+                <div className="form-group">
+                  <label><i className="pi pi-id-card"></i> Issuer</label>
+                  <input
+                    type="text"
+                    value={formData.billing.issuer}
+                    onChange={(e) => setFormData({ ...formData, billing: { ...formData.billing, issuer: e.target.value } })}
+                    placeholder="Your name, legal entity, or DBA"
+                  />
+                  <small className="field-hint">Shown on invoices and deals instead of the company name.</small>
+                </div>
+              )}
+
+              {user?.role === UserRole.SUPER_ADMIN && (
+                <div className="form-group">
+                  <label><i className="pi pi-th-large"></i> Modules</label>
+                  <label className="notify-toggle" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem' }}>
+                    <span>
+                      <strong>Projects</strong>
+                      <small className="field-hint" style={{ display: 'block' }}>
+                        {projectsModuleHint(editingCompany)}
+                      </small>
+                    </span>
+                    <InputSwitch
+                      checked={editingCompany?.isOwner || formData.projectsEnabled}
+                      disabled={Boolean(editingCompany?.isOwner)}
+                      onChange={(e) => setFormData({ ...formData, projectsEnabled: !!e.value })}
+                    />
+                  </label>
+                  {editingCompany && !editingCompany.isOwner && (
+                    <div className="projects-data-actions">
+                      <button
+                        type="button"
+                        className="text-btn"
+                        disabled={projectBusy}
+                        onClick={() => handleExportProjects(editingCompany)}
+                      >
+                        Export projects &amp; tasks
+                      </button>
+                      <button
+                        type="button"
+                        className="text-btn"
+                        disabled={projectBusy}
+                        onClick={() => handleImportProjectsClick(editingCompany._id)}
+                      >
+                        Import projects JSON
+                      </button>
+                      <button
+                        type="button"
+                        className="text-btn is-danger"
+                        disabled={projectBusy}
+                        onClick={() => handleDeleteProjectsClick(editingCompany)}
+                      >
+                        Delete all project data
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
 
               <div className="branding-section">
                 <div className="branding-section-header">
@@ -994,15 +1336,6 @@ const CompanyManagement: React.FC = () => {
                     </div>
                     <p className="section-hint">These details are printed on every invoice you send. They are not the client’s data.</p>
                     <div className="form-row">
-                      <div className="form-group">
-                        <label>Issuer name</label>
-                        <input
-                          type="text"
-                          value={formData.billing.contactName}
-                          onChange={(e) => setFormData({ ...formData, billing: { ...formData.billing, contactName: e.target.value } })}
-                          placeholder="e.g. Nikola Jeremic"
-                        />
-                      </div>
                       <div className="form-group">
                         <label>Bank name</label>
                         <input

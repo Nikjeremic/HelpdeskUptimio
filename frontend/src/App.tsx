@@ -20,6 +20,10 @@ import AuditLog from './pages/AuditLog';
 import InvoiceList from './pages/InvoiceList';
 import CreateInvoice from './pages/CreateInvoice';
 import InvoiceView from './pages/InvoiceView';
+import Deals from './pages/Deals';
+import DealPdf from './pages/DealPdf';
+import ProjectsHome from './pages/projects/ProjectsHome';
+import ProjectBoard from './pages/projects/ProjectBoard';
 import { useAuth } from './context/AuthContext';
 import { UserRole } from './types';
 import { Permission } from './utils/permissions';
@@ -47,6 +51,14 @@ function App() {
             <Route path="/login" element={<Login />} />
             <Route path="/activate-account" element={<ActivateAccount />} />
             <Route path="/invoice/:id" element={<InvoiceView />} />
+            <Route
+              path="/deal/:id"
+              element={
+                <PrivateRoute>
+                  <DealPdf />
+                </PrivateRoute>
+              }
+            />
 
             <Route
               path="/"
@@ -138,10 +150,34 @@ function App() {
                 }
               />
               <Route
+                path="deals"
+                element={
+                  <PermissionRoute permission={Permission.VIEW_DEALS}>
+                    <Deals />
+                  </PermissionRoute>
+                }
+              />
+              <Route
                 path="usage"
                 element={
                   <PermissionRoute permission={Permission.VIEW_COMPANY_USAGE}>
                     <TeamUsage />
+                  </PermissionRoute>
+                }
+              />
+              <Route
+                path="projects"
+                element={
+                  <PermissionRoute permission={Permission.VIEW_PROJECTS}>
+                    <ProjectsHome />
+                  </PermissionRoute>
+                }
+              />
+              <Route
+                path="projects/:projectId"
+                element={
+                  <PermissionRoute permission={Permission.VIEW_PROJECTS}>
+                    <ProjectBoard />
                   </PermissionRoute>
                 }
               />

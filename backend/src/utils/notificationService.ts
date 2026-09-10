@@ -1,20 +1,31 @@
 import Notification from '../models/Notification';
 import User from '../models/User';
+import Company from '../models/Company';
 import { io } from '../server';
 import { findAgentsForCompany, idOf } from './ticketAccess';
 import { UserRole, UserStatus } from '../types';
+import { sendDealEventEmail, DealEmailAction } from './dealEmail';
+
+type AppNotificationType =
+  | 'TICKET_CREATED' | 'TICKET_APPROVED' | 'TICKET_REJECTED' | 'TICKET_ASSIGNED'
+  | 'TICKET_UPDATED' | 'TICKET_RESOLVED' | 'USER_CREATED' | 'USER_UPDATED'
+  | 'MESSAGE_RECEIVED' | 'APPROVAL_NEEDED' | 'PROJECT_MENTION' | 'PROJECT_TASK_UPDATED'
+  | 'DEAL_CREATED' | 'DEAL_UPDATED' | 'DEAL_DELETED'
+  | 'INVOICE_CREATED' | 'INVOICE_PAID';
 
 export interface NotificationData {
   recipientIds?: string[];
   recipientRole?: string;
   company?: string;
-  type: 'TICKET_CREATED' | 'TICKET_APPROVED' | 'TICKET_REJECTED' | 'TICKET_ASSIGNED' | 
-        'TICKET_UPDATED' | 'TICKET_RESOLVED' | 'USER_CREATED' | 'USER_UPDATED' | 
-        'MESSAGE_RECEIVED' | 'APPROVAL_NEEDED';
+  type: AppNotificationType;
   title: string;
   message: string;
   relatedTicket?: string;
   relatedUser?: string;
+  relatedProject?: string;
+  relatedTask?: string;
+  relatedDeal?: string;
+  relatedInvoice?: string;
 }
 
 /**
@@ -48,6 +59,10 @@ export const sendNotification = async (data: NotificationData) => {
           message: data.message,
           relatedTicket: data.relatedTicket,
           relatedUser: data.relatedUser,
+          relatedProject: data.relatedProject,
+          relatedTask: data.relatedTask,
+          relatedDeal: data.relatedDeal,
+          relatedInvoice: data.relatedInvoice,
           isRead: false
         })
       )
@@ -62,6 +77,10 @@ export const sendNotification = async (data: NotificationData) => {
         message: notification.message,
         relatedTicket: notification.relatedTicket,
         relatedUser: notification.relatedUser,
+        relatedProject: notification.relatedProject,
+        relatedTask: notification.relatedTask,
+        relatedDeal: notification.relatedDeal,
+        relatedInvoice: notification.relatedInvoice,
         isRead: notification.isRead,
         createdAt: notification.createdAt
       });
@@ -267,6 +286,128 @@ export const notifyUserCreated = async (newUser: any, createdBy: any) => {
     });
   }
 };
+
+const billingRecipientIds = async ({
+  companyId,
+  actorId,
+  permission
+}: {
+  companyId?: string;
+  actorId?: string;
+  permission: 'canViewDeals' | 'canViewInvoices';
+}): Promise<string[]> => {
+  const recipientIds = new Set<string>();
+
+  const superAdmins = await User.find({
+    role: UserRole.SUPER_ADMIN,
+    status: UserStatus.ACTIVE
+  }).select('_id');
+  superAdmins.forEach((user) => recipientIds.add(String(user._id)));
+
+  if (companyId) {
+    const clientAdmins = await User.find({
+      role: UserRole.CLIENT_ADMIN,
+      company: companyId,
+      status: UserStatus.ACTIVE,
+      [permission]: true
+    }).select('_id');
+    clientAdmins.forEach((user) => recipientIds.add(String(user._id)));
+  }
+
+  if (actorId) {
+    recipientIds.delete(String(actorId));
+  }
+
+  return Array.from(recipientIds);
+};
+
+export const notifyDealChange = async ({
+  companyId,
+  dealId,
+  dealName,
+  actorId,
+  actorEmail,
+  action
+}: {
+  companyId: string;
+  dealId: string;
+  dealName: string;
+  actorId?: string;
+  actorEmail?: string;
+  action: DealEmailAction;
+}) => {
+  const type =
+    action === 'created' ? 'DEAL_CREATED' : action === 'deleted' ? 'DEAL_DELETED' : 'DEAL_UPDATED';
+  const message =
+    action === 'created'
+      ? `Deal “${dealName}” was created`
+      : action === 'deleted'
+        ? `Deal “${dealName}” was removed`
+        : `Deal “${dealName}” was updated`;
+
+  const recipientIds = await billingRecipientIds({
+    companyId,
+    actorId,
+    permission: 'canViewDeals'
+  });
+
+  if (recipientIds.length) {
+    await sendNotification({
+      recipientIds,
+      company: companyId,
+      type,
+      title: 'Uptimio Deal',
+      message,
+      relatedDeal: action === 'deleted' ? undefined : dealId
+    });
+  }
+
+  const company = await Company.findById(companyId).select('name email');
+  sendDealEventEmail({
+    company,
+    dealId,
+    dealName,
+    action,
+    actorEmail
+  }).catch(() => undefined);
+};
+
+export const notifyInvoiceChange = async ({
+  companyId,
+  invoiceId,
+  invoiceLabel,
+  actorId,
+  action
+}: {
+  companyId?: string;
+  invoiceId: string;
+  invoiceLabel: string;
+  actorId?: string;
+  action: 'created' | 'paid';
+}) => {
+  const recipientIds = await billingRecipientIds({
+    companyId,
+    actorId,
+    permission: 'canViewInvoices'
+  });
+
+  if (recipientIds.length === 0) {
+    return;
+  }
+
+  const created = action === 'created';
+  await sendNotification({
+    recipientIds,
+    company: companyId,
+    type: created ? 'INVOICE_CREATED' : 'INVOICE_PAID',
+    title: created ? 'New invoice' : 'Invoice paid',
+    message: created
+      ? `Invoice ${invoiceLabel} was created`
+      : `Invoice ${invoiceLabel} was marked as paid`,
+    relatedInvoice: invoiceId
+  });
+};
+
 
 
 

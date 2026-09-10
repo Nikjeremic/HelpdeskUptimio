@@ -1,4 +1,5 @@
 import { UserRole } from '../types';
+import { getProjectsAccess } from './projectsAccess';
 
 export enum Permission {
   // Ticket permissions
@@ -41,7 +42,12 @@ export enum Permission {
   
   // Billing permissions
   VIEW_BILLING = 'VIEW_BILLING',
-  MANAGE_BILLING = 'MANAGE_BILLING'
+  MANAGE_BILLING = 'MANAGE_BILLING',
+  VIEW_DEALS = 'VIEW_DEALS',
+
+  // Projects module
+  VIEW_PROJECTS = 'VIEW_PROJECTS',
+  MANAGE_PROJECTS = 'MANAGE_PROJECTS'
 }
 
 // Define permissions for each role
@@ -60,7 +66,8 @@ export const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
     Permission.VIEW_DASHBOARD,
     Permission.VIEW_ALL_STATS,
     Permission.VIEW_USERS,
-    Permission.UPDATE_USERNAMES
+    Permission.UPDATE_USERNAMES,
+    Permission.VIEW_PROJECTS
   ],
   
   [UserRole.CLIENT_ADMIN]: [
@@ -84,19 +91,33 @@ export const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
     Permission.VIEW_DASHBOARD,
     Permission.VIEW_ALL_STATS,
     Permission.VIEW_BILLING,
-    Permission.VIEW_COMPANY_USAGE
+    Permission.VIEW_DEALS,
+    Permission.VIEW_COMPANY_USAGE,
+    Permission.VIEW_PROJECTS,
+    Permission.MANAGE_PROJECTS
   ],
   
   [UserRole.END_USER]: [
     Permission.CREATE_TICKET,
     Permission.VIEW_OWN_TICKETS,
-    Permission.UPDATE_OWN_TICKETS
+    Permission.UPDATE_OWN_TICKETS,
+    Permission.VIEW_PROJECTS
   ]
 };
 
 type PermissionUser = {
   role: UserRole;
   canViewInvoices?: boolean;
+  canViewDeals?: boolean;
+  company?: {
+    isOwner?: boolean;
+    modules?: {
+      projects?: boolean;
+      projectsHidden?: boolean;
+      projectsTrialStartedAt?: string;
+      projectsTrialEndsAt?: string;
+    };
+  };
 } | null | undefined;
 
 export const userHasPermission = (user: PermissionUser, permission: Permission): boolean => {
@@ -108,6 +129,22 @@ export const userHasPermission = (user: PermissionUser, permission: Permission):
   }
   if (permission === Permission.VIEW_BILLING && user.role === UserRole.CLIENT_ADMIN) {
     return Boolean(user.canViewInvoices);
+  }
+  if (permission === Permission.VIEW_DEALS && user.role === UserRole.CLIENT_ADMIN) {
+    return Boolean(user.canViewDeals);
+  }
+  if (permission === Permission.VIEW_PROJECTS || permission === Permission.MANAGE_PROJECTS) {
+    if (user.role === UserRole.SUPER_ADMIN) {
+      return true;
+    }
+    if (user.role === UserRole.AGENT) {
+      return permission === Permission.VIEW_PROJECTS;
+    }
+    const access = getProjectsAccess(user.company);
+    if (user.role === UserRole.CLIENT_ADMIN && permission === Permission.VIEW_PROJECTS) {
+      return access.enabled || access.kind === 'none';
+    }
+    return access.enabled;
   }
   return true;
 };
@@ -156,8 +193,10 @@ export const canAccessPage = (role: UserRole, page: string): boolean => {
     '/usage': [Permission.VIEW_COMPANY_USAGE],
     '/invoices': [Permission.VIEW_BILLING],
     '/invoices/new': [Permission.MANAGE_BILLING],
+    '/deals': [Permission.VIEW_DEALS],
     '/billing': [Permission.VIEW_BILLING],
-    '/audit-logs': [Permission.VIEW_AUDIT_LOGS]
+    '/audit-logs': [Permission.VIEW_AUDIT_LOGS],
+    '/projects': [Permission.VIEW_PROJECTS]
   };
 
   const requiredPermissions = pagePermissions[page];

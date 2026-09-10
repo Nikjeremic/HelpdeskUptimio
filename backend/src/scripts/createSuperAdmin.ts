@@ -27,6 +27,7 @@ async function createSuperAdmin(): Promise<void> {
         name: 'Uptimio',
         type: 'SERVICE_PROVIDER',
         isOwner: true,
+        modules: { projects: true },
         email: 'info@uptimio.com',
         phone: '+381 11 123 4567',
         address: {

@@ -25,6 +25,8 @@ import notificationRoutes from './routes/notifications';
 import timeTrackingRoutes from './routes/timeTracking';
 import auditRoutes from './routes/audit';
 import invoiceRoutes from './routes/invoices';
+import projectRoutes from './routes/projects';
+import dealRoutes from './routes/deals';
 import { initEmailQueue } from './utils/emailQueue';
 import { startInvoiceJobs } from './utils/invoiceJobs';
 
@@ -58,8 +60,8 @@ app.use('/api/', apiLimiter);
 app.use('/api/', speedLimiter);
 
 // Body Parser
-app.use(express.json({ limit: '10mb' }));
-app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+app.use(express.json({ limit: '50mb' }));
+app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
 // Data Sanitization protiv NoSQL injection
 app.use(mongoSanitize());
@@ -99,6 +101,8 @@ app.use('/api/notifications', notificationRoutes);
 app.use('/api/time-tracking', timeTrackingRoutes);
 app.use('/api/audit-logs', auditRoutes);
 app.use('/api/invoices', invoiceRoutes);
+app.use('/api/projects', projectRoutes);
+app.use('/api/deals', dealRoutes);
 
 function isSpaRequest(reqPath: string): boolean {
   return !reqPath.startsWith('/api') &&

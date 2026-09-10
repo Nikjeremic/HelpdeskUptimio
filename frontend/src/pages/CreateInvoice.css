@@ -198,7 +198,7 @@
 .preview-btn {
   height: 42px;
   white-space: nowrap;
-  color: #fff !important;
+  color: var(--brand-button-text, #fff) !important;
 }
 
 .hours-empty {
@@ -272,7 +272,36 @@
 }
 
 .add-item-btn {
+  margin-top: 0;
+}
+
+.items-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
   margin-top: 0.85rem;
+}
+
+.invoice-create .compact-action-btn.p-button {
+  width: 38px;
+  height: 38px;
+  min-width: 38px;
+  padding: 0 !important;
+}
+
+.invoice-create .compact-action-btn .p-button-label {
+  display: none;
+}
+
+.invoice-create .compact-action-btn .p-button-icon {
+  margin: 0 !important;
+  color: #fff !important;
+}
+
+.hours-fee-note {
+  margin: 0.75rem 0 0;
+  font-size: 0.8rem;
+  color: #047857;
 }
 
 .reminder-row {

@@ -62,7 +62,16 @@ export const NotificationProvider: React.FC<{ children: ReactNode }> = ({ childr
       setUnreadCount(prev => prev + 1);
 
       if (user.notifyBrowser !== false) {
-        showBrowserNotification(localizedNotification.title, {
+        const isProject =
+          localizedNotification.type === 'PROJECT_MENTION' ||
+          localizedNotification.type === 'PROJECT_TASK_UPDATED';
+        const isDeal = String(localizedNotification.type || '').startsWith('DEAL_');
+        const browserTitle = isProject
+          ? 'Uptimio Projects'
+          : isDeal
+            ? 'Uptimio Deal'
+            : localizedNotification.title;
+        showBrowserNotification(browserTitle, {
           body: localizedNotification.message
         });
       }

@@ -3,6 +3,7 @@ import mongoose, { Schema, Document } from 'mongoose';
 export type InvoiceSource = 'MANUAL' | 'HOURS';
 
 export interface IInvoiceItem {
+  code?: string;
   description: string;
   quantity: number;
   unitPrice: number;
@@ -82,7 +83,8 @@ const invoiceItemSchema = new Schema<IInvoiceItem>(
   {
     description: { type: String, required: true },
     quantity: { type: Number, required: true, min: 0 },
-    unitPrice: { type: Number, required: true, min: 0 }
+    unitPrice: { type: Number, required: true, min: 0 },
+    code: { type: String, trim: true, default: '' }
   },
   { _id: false }
 );

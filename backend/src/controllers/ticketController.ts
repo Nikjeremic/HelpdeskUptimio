@@ -11,6 +11,7 @@ import User from '../models/User';
 import Company from '../models/Company';
 import { saveChatAttachment } from '../utils/imageStorage';
 import { provisionCompanyUploads } from '../utils/companyUploads';
+import { computeSupportUsage, findActiveSupportDeal } from '../utils/supportDealHours';
 import {
   UNAPPROVED_STATUSES,
   agentSeesCompany,
@@ -224,7 +225,23 @@ export const getTicket = async (req: any, res: Response) => {
       return res.status(403).json({ message: 'You do not have access to this ticket' });
     }
 
-    res.status(200).json({ success: true, ticket });
+    const companyId = idOf(ticket.clientCompany);
+    const supportDeal = companyId ? await findActiveSupportDeal(companyId) : null;
+    const supportUsage = supportDeal
+      ? {
+          ...(await computeSupportUsage(supportDeal)),
+          dealId: String(supportDeal._id),
+          dealName: supportDeal.name
+        }
+      : null;
+
+    res.status(200).json({
+      success: true,
+      ticket: {
+        ...ticket.toObject(),
+        supportUsage
+      }
+    });
   } catch (error: any) {
     res.status(500).json({ message: 'Error fetching ticket', error: error.message });
   }

@@ -27,6 +27,7 @@ export interface Company {
     buttonTextColor?: string;
   };
   billing?: {
+    issuer?: string;
     contactName?: string;
     hourlyRate?: number;
     currency?: string;
@@ -51,6 +52,12 @@ export interface Company {
     correspondentSwift4?: string;
     correspondentSwift5?: string;
     paymentInstructions?: string;
+  };
+  modules?: {
+    projects?: boolean;
+    projectsHidden?: boolean;
+    projectsTrialStartedAt?: string;
+    projectsTrialEndsAt?: string;
   };
   users?: any[];
   createdAt: string;
@@ -119,6 +126,26 @@ export const companyService = {
 
   async importTickets(id: string, payload: any): Promise<{ imported: number; skipped: number; messagesImported: number }> {
     const response = await api.post(`/companies/${id}/tickets/import`, payload);
+    return response.data.data;
+  },
+
+  async getProjectDataStats(id: string): Promise<{ projectCount: number; taskCount: number; fileCount: number }> {
+    const response = await api.get(`/companies/${id}/projects/stats`);
+    return response.data.data;
+  },
+
+  async exportProjects(id: string): Promise<any> {
+    const response = await api.get(`/companies/${id}/projects/export`);
+    return response.data.data;
+  },
+
+  async importProjects(id: string, payload: any): Promise<{ imported: number; skipped: number; tasksImported: number; filesImported: number }> {
+    const response = await api.post(`/companies/${id}/projects/import`, payload);
+    return response.data.data;
+  },
+
+  async deleteProjects(id: string, disableModule = true): Promise<{ projectCount: number; taskCount: number; fileCount: number }> {
+    const response = await api.delete(`/companies/${id}/projects`, { data: { disableModule } });
     return response.data.data;
   }
 };

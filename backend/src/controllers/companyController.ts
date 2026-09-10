@@ -13,6 +13,12 @@ import {
   deleteCompanyTicketData,
   importCompanyTickets
 } from '../utils/ticketPortability';
+import {
+  buildCompanyProjectExport,
+  countCompanyProjectData,
+  deleteCompanyProjectData,
+  importCompanyProjects
+} from '../utils/projectPortability';
 
 const canManageCompany = (req: any, companyId: string): boolean => {
   if (req.user.role === 'SUPER_ADMIN') {
@@ -160,7 +166,7 @@ export const updateCompany = async (req: any, res: Response) => {
       }
     }
 
-    const { name, email, phone, address, status, branding, billing } = req.body;
+    const { name, email, phone, address, status, branding, billing, modules } = req.body;
     const update: Record<string, unknown> = {};
 
     if (name !== undefined) update.name = name;
@@ -172,6 +178,18 @@ export const updateCompany = async (req: any, res: Response) => {
     }
     if (branding !== undefined) {
       update.branding = sanitizeBranding(branding) || {};
+    }
+    if (existingCompany.isOwner) {
+      update.modules = {
+        ...(existingCompany.toObject().modules || {}),
+        projects: true
+      };
+    } else if (modules !== undefined && req.user.role === 'SUPER_ADMIN') {
+      update.modules = {
+        ...(existingCompany.toObject().modules || {}),
+        projects: !!modules.projects,
+        ...(modules.projects ? { projectsHidden: false } : {})
+      };
     }
     if (billing !== undefined && req.user.role === 'SUPER_ADMIN') {
       const sanitized = sanitizeBilling(billing, {
@@ -504,5 +522,145 @@ export const importCompanyTicketsHandler = async (req: any, res: Response) => {
     });
   } catch (error: any) {
     res.status(400).json({ message: error.message || 'Error importing tickets' });
+  }
+};
+
+export const getCompanyProjectStats = async (req: any, res: Response) => {
+  try {
+    if (req.user.role !== 'SUPER_ADMIN') {
+      return res.status(403).json({ message: 'Admin access required' });
+    }
+    const company = await Company.findById(req.params.id);
+    if (!company) {
+      return res.status(404).json({ message: 'Company not found' });
+    }
+    const stats = await countCompanyProjectData(String(company._id));
+    res.status(200).json({ success: true, data: stats });
+  } catch (error: any) {
+    res.status(500).json({ message: error.message || 'Error loading project stats' });
+  }
+};
+
+export const exportCompanyProjects = async (req: any, res: Response) => {
+  try {
+    if (req.user.role !== 'SUPER_ADMIN') {
+      return res.status(403).json({ message: 'Admin access required' });
+    }
+    const company = await Company.findById(req.params.id);
+    if (!company) {
+      return res.status(404).json({ message: 'Company not found' });
+    }
+
+    const payload = await buildCompanyProjectExport({
+      _id: company._id,
+      name: company.name,
+      email: company.email,
+      uploadSlug: company.uploadSlug
+    });
+
+    await logAudit({
+      req,
+      action: 'PROJECTS_EXPORTED',
+      resourceType: 'COMPANY',
+      resourceId: String(company._id),
+      resourceLabel: company.name,
+      metadata: {
+        projectCount: payload.projects.length,
+        taskCount: payload.projects.reduce((sum, project) => sum + (project.tasks?.length || 0), 0)
+      }
+    });
+
+    res.status(200).json({ success: true, data: payload });
+  } catch (error: any) {
+    res.status(500).json({ message: error.message || 'Error exporting projects' });
+  }
+};
+
+export const importCompanyProjectsHandler = async (req: any, res: Response) => {
+  try {
+    if (req.user.role !== 'SUPER_ADMIN') {
+      return res.status(403).json({ message: 'Admin access required' });
+    }
+    const company = await Company.findById(req.params.id);
+    if (!company) {
+      return res.status(404).json({ message: 'Company not found' });
+    }
+
+    const result = await importCompanyProjects({
+      company,
+      actorId: String(req.user.id || req.user._id),
+      payload: req.body
+    });
+
+    if (result.imported > 0 && !company.isOwner) {
+      company.modules = {
+        ...(company.toObject().modules || {}),
+        projects: true,
+        projectsHidden: false
+      };
+      company.markModified('modules');
+      await company.save();
+    }
+
+    await logAudit({
+      req,
+      action: 'PROJECTS_IMPORTED',
+      resourceType: 'COMPANY',
+      resourceId: String(company._id),
+      resourceLabel: company.name,
+      metadata: result
+    });
+
+    res.status(200).json({
+      success: true,
+      data: result,
+      message: `Imported ${result.imported} projects`
+    });
+  } catch (error: any) {
+    res.status(400).json({ message: error.message || 'Error importing projects' });
+  }
+};
+
+export const deleteCompanyProjects = async (req: any, res: Response) => {
+  try {
+    if (req.user.role !== 'SUPER_ADMIN') {
+      return res.status(403).json({ message: 'Admin access required' });
+    }
+    const company = await Company.findById(req.params.id);
+    if (!company) {
+      return res.status(404).json({ message: 'Company not found' });
+    }
+    if (company.isOwner) {
+      return res.status(400).json({ message: 'Projects for the system company cannot be bulk-deleted this way' });
+    }
+
+    const result = await deleteCompanyProjectData(company);
+    const disableModule = req.body?.disableModule !== false;
+    if (disableModule && !company.isOwner) {
+      company.modules = {
+        ...(company.toObject().modules || {}),
+        projects: false,
+        projectsHidden: true
+      };
+      company.markModified('modules');
+      await company.save();
+    }
+
+    await logAudit({
+      req,
+      action: 'PROJECTS_DELETED',
+      resourceType: 'COMPANY',
+      resourceId: String(company._id),
+      resourceLabel: company.name,
+      metadata: { ...result, disableModule }
+    });
+
+    res.status(200).json({
+      success: true,
+      data: result,
+      message: `Deleted ${result.projectCount} projects, ${result.taskCount} tasks, and ${result.fileCount} files`
+    });
+  } catch (error: any) {
+    res.status(500).json({ message: error.message || 'Error deleting projects' });
   }
 };

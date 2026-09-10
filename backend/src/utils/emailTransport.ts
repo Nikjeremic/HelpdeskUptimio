@@ -7,6 +7,7 @@ export interface EmailJobData {
   subject: string;
   html: string;
   channel?: EmailChannel;
+  fromName?: string;
 }
 
 const helpdeskTransporter = nodemailer.createTransport({
@@ -70,14 +71,14 @@ const isConfigured = (channel: EmailChannel): boolean => {
   return Boolean(process.env.EMAIL_USER && process.env.EMAIL_PASS);
 };
 
-const fromFor = (channel: EmailChannel): string => {
+const fromFor = (channel: EmailChannel, fromName?: string): string => {
   if (channel === 'invoices') {
-    const name = process.env.INVOICE_EMAIL_FROM_NAME || 'Uptimio Payments';
+    const name = fromName || process.env.INVOICE_EMAIL_FROM_NAME || 'Uptimio Payments';
     const address = process.env.INVOICE_EMAIL_FROM || 'invoices@uptimio.com';
     return `${name} <${address}>`;
   }
 
-  const name = process.env.EMAIL_FROM_NAME || 'Uptimio Helpdesk';
+  const name = fromName || process.env.EMAIL_FROM_NAME || 'Uptimio Helpdesk';
   const address = process.env.EMAIL_FROM || 'support@uptimio.com';
   return `${name} <${address}>`;
 };
@@ -86,7 +87,8 @@ export const sendEmailNow = async ({
   to,
   subject,
   html,
-  channel = 'helpdesk'
+  channel = 'helpdesk',
+  fromName
 }: EmailJobData): Promise<void> => {
   if (!isConfigured(channel)) {
     console.warn(`⚠️ Email is NOT configured - skipping send: ${to} - ${subject}`);
@@ -97,7 +99,7 @@ export const sendEmailNow = async ({
 
   try {
     await transporter.sendMail({
-      from: fromFor(channel),
+      from: fromFor(channel, fromName),
       to,
       subject,
       html

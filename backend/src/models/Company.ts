@@ -32,7 +32,15 @@ export interface ICompany extends Document {
     sidebarTextColor?: string;
     buttonTextColor?: string;
   };
+  modules?: {
+    projects?: boolean;
+    projectsHidden?: boolean;
+    projectsTrialStartedAt?: Date;
+    projectsTrialEndsAt?: Date;
+    projectsTrialStartedBy?: mongoose.Types.ObjectId;
+  };
   billing?: {
+    issuer?: string;
     contactName?: string;
     hourlyRate?: number;
     currency?: string;
@@ -133,6 +141,26 @@ const CompanySchema: Schema = new Schema(
       type: String,
       trim: true
     },
+    modules: {
+      projects: {
+        type: Boolean,
+        default: false
+      },
+      projectsHidden: {
+        type: Boolean,
+        default: false
+      },
+      projectsTrialStartedAt: {
+        type: Date
+      },
+      projectsTrialEndsAt: {
+        type: Date
+      },
+      projectsTrialStartedBy: {
+        type: Schema.Types.ObjectId,
+        ref: 'User'
+      }
+    },
     branding: {
       primaryColor: {
         type: String,
@@ -152,6 +180,7 @@ const CompanySchema: Schema = new Schema(
       }
     },
     billing: {
+      issuer: { type: String, trim: true, default: '' },
       contactName: { type: String, trim: true, default: '' },
       hourlyRate: { type: Number, min: 0, default: 0 },
       currency: { type: String, trim: true, default: 'USD' },

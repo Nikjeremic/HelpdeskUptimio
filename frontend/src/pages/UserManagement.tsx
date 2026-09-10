@@ -53,6 +53,7 @@ const UserManagement: React.FC = () => {
   const [allowedCompanies, setAllowedCompanies] = useState<string[]>([]);
   const [canViewAllCompanies, setCanViewAllCompanies] = useState<boolean>(false);
   const [canViewInvoices, setCanViewInvoices] = useState<boolean>(false);
+  const [canViewDeals, setCanViewDeals] = useState<boolean>(false);
   const [companySearchTerm, setCompanySearchTerm] = useState<string>('');
   const [formError, setFormError] = useState('');
   const [copiedUsernameId, setCopiedUsernameId] = useState('');
@@ -94,7 +95,8 @@ const UserManagement: React.FC = () => {
             ...formData,
             allowedCompanies: canViewAllCompanies ? [] : allowedCompanies,
             canViewAllCompanies,
-            canViewInvoices: formData.role === 'CLIENT_ADMIN' ? canViewInvoices : false
+            canViewInvoices: formData.role === 'CLIENT_ADMIN' ? canViewInvoices : false,
+            canViewDeals: formData.role === 'CLIENT_ADMIN' ? canViewDeals : false
           });
         }
       } else {
@@ -102,7 +104,8 @@ const UserManagement: React.FC = () => {
           ...formData,
           allowedCompanies: canViewAllCompanies ? [] : allowedCompanies,
           canViewAllCompanies,
-          canViewInvoices: formData.role === 'CLIENT_ADMIN' ? canViewInvoices : false
+          canViewInvoices: formData.role === 'CLIENT_ADMIN' ? canViewInvoices : false,
+          canViewDeals: formData.role === 'CLIENT_ADMIN' ? canViewDeals : false
         } as any);
       }
       await loadData();
@@ -135,6 +138,7 @@ const UserManagement: React.FC = () => {
     setAllowedCompanies(allowed);
     setCanViewAllCompanies(Boolean(user.canViewAllCompanies));
     setCanViewInvoices(Boolean(user.canViewInvoices));
+    setCanViewDeals(Boolean(user.canViewDeals));
     setShowModal(true);
   };
 
@@ -253,6 +257,7 @@ const UserManagement: React.FC = () => {
     setAllowedCompanies([]);
     setCanViewAllCompanies(false);
     setCanViewInvoices(false);
+    setCanViewDeals(false);
     setFormError('');
   };
 
@@ -697,6 +702,18 @@ const UserManagement: React.FC = () => {
                       <span className="checkbox-text">Can view invoices</span>
                     </label>
                     <small className="field-hint">When enabled, this client admin can see invoices for their company</small>
+                  </div>
+                  <div className="form-group">
+                    <label className="checkbox-label">
+                      <input
+                        type="checkbox"
+                        checked={canViewDeals}
+                        onChange={(e) => setCanViewDeals(e.target.checked)}
+                        className="checkbox-input"
+                      />
+                      <span className="checkbox-text">Can view deals</span>
+                    </label>
+                    <small className="field-hint">When enabled, this client admin can see retainers and packages for their company</small>
                   </div>
                 </div>
               )}

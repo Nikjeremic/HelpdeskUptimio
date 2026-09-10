@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import Company, { ICompany } from '../models/Company';
 
-export const COMPANY_UPLOAD_SUBFOLDERS = ['logo', 'icon', 'avatars', 'files'] as const;
+export const COMPANY_UPLOAD_SUBFOLDERS = ['logo', 'icon', 'avatars', 'files', 'projects'] as const;
 
 export type CompanyUploadKind = (typeof COMPANY_UPLOAD_SUBFOLDERS)[number];
 

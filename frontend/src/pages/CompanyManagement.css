@@ -59,6 +59,21 @@
   white-space: nowrap;
 }
 
+.system-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  background: #ecfdf5;
+  color: #047857;
+  border: 1px solid #a7f3d0;
+  flex-shrink: 0;
+}
+
 .status-badge {
   padding: 3px 10px;
   border-radius: 999px;
@@ -305,6 +320,26 @@
 .branding-reset:hover,
 .text-btn:hover {
   color: #111827;
+}
+
+.text-btn.is-danger {
+  color: #b91c1c;
+}
+
+.text-btn.is-danger:hover {
+  color: #991b1b;
+}
+
+.text-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.projects-data-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.9rem;
+  margin-top: 0.75rem;
 }
 
 .branding-assets {

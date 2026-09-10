@@ -22,9 +22,30 @@ export interface HoursPreview {
   currency: string;
   entryCount: number;
   totalHours: number;
+  billedHours?: number;
   amount: number;
   items: Array<InvoiceItem & { amount: number }>;
   missingRate: boolean;
+  missingRateReason?: string;
+  support?: {
+    includedHours: number;
+    usedHours: number;
+    coveredHours: number;
+    overageHours: number;
+    remainingHours: number;
+    overageRate: number;
+    periodLabel: string;
+  } | null;
+  projectsFee?: {
+    eligible: boolean;
+    included: boolean;
+    alreadyBilled: boolean;
+    amount: number;
+  };
+  deals?: {
+    included: number;
+    skipped: number;
+  };
 }
 
 export interface CreateInvoicePayload {

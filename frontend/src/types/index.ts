@@ -62,9 +62,16 @@ export interface Company {
   };
   billing?: CompanyBilling;
   isOwner?: boolean;
+  modules?: {
+    projects?: boolean;
+    projectsHidden?: boolean;
+    projectsTrialStartedAt?: string;
+    projectsTrialEndsAt?: string;
+  };
 }
 
 export interface CompanyBilling {
+  issuer?: string;
   contactName?: string;
   hourlyRate?: number;
   currency?: string;
@@ -92,6 +99,7 @@ export interface CompanyBilling {
 }
 
 export interface InvoiceItem {
+  code?: string;
   description: string;
   quantity: number;
   unitPrice: number;
@@ -178,6 +186,7 @@ export interface User {
   notifyBrowser?: boolean;
   notifySound?: boolean;
   canViewInvoices?: boolean;
+  canViewDeals?: boolean;
 }
 
 export interface StatusHistory {
@@ -205,6 +214,17 @@ export interface Ticket {
   attachments?: string[];
   createdAt: string;
   updatedAt: string;
+  supportUsage?: {
+    dealId: string;
+    dealName: string;
+    includedHours: number;
+    usedHours: number;
+    coveredHours: number;
+    overageHours: number;
+    remainingHours: number;
+    overageRate: number;
+    periodLabel: string;
+  } | null;
 }
 
 export interface ChatMessage {

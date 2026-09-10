@@ -64,6 +64,7 @@ const serializeAuthUser = (user: any) => ({
   notifyBrowser: user.notifyBrowser !== false,
   notifySound: !!user.notifySound,
   canViewInvoices: !!user.canViewInvoices,
+  canViewDeals: !!user.canViewDeals,
   timezone: user.timezone || 'Europe/Belgrade',
   timezoneAuto: user.timezoneAuto !== false,
   company: user.company
@@ -154,6 +155,7 @@ export const register = async (req: Request, res: Response) => {
         name: companyName,
         type: isOwnerCompany ? 'SERVICE_PROVIDER' : 'CLIENT',
         isOwner: isOwnerCompany,
+        modules: isOwnerCompany ? { projects: true } : undefined,
         email: `info@${companyName.toLowerCase().replace(/\s+/g, '')}.com`,
         status: 'ACTIVE'
       });

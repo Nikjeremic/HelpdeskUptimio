@@ -19,6 +19,7 @@ export interface IUser extends Document {
   allowedCompanies?: mongoose.Types.ObjectId[];
   canViewAllCompanies?: boolean;
   canViewInvoices?: boolean;
+  canViewDeals?: boolean;
   lastLogin?: Date;
   loginAttempts?: number;
   lockUntil?: Date;
@@ -122,6 +123,10 @@ const UserSchema: Schema = new Schema(
       default: false
     },
     canViewInvoices: {
+      type: Boolean,
+      default: false
+    },
+    canViewDeals: {
       type: Boolean,
       default: false
     },

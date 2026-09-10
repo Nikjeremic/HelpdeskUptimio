@@ -10,7 +10,11 @@ export type AuditAction =
   | 'COMPANY_DELETED'
   | 'TICKETS_EXPORTED'
   | 'TICKETS_IMPORTED'
-  | 'ACCOUNT_LOCKED';
+  | 'ACCOUNT_LOCKED'
+  | 'PROJECTS_TRIAL_STARTED'
+  | 'PROJECTS_EXPORTED'
+  | 'PROJECTS_IMPORTED'
+  | 'PROJECTS_DELETED';
 
 export type AuditResourceType = 'USER' | 'COMPANY' | 'AUTH';
 

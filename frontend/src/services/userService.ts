@@ -25,6 +25,7 @@ export interface User {
   allowedCompanies?: Array<{ _id: string; name: string }> | string[];
   canViewAllCompanies?: boolean;
   canViewInvoices?: boolean;
+  canViewDeals?: boolean;
 }
 
 export interface CreateUserData {
@@ -41,6 +42,7 @@ export interface CreateUserData {
   allowedCompanies?: string[];
   canViewAllCompanies?: boolean;
   canViewInvoices?: boolean;
+  canViewDeals?: boolean;
 }
 
 export const userService = {

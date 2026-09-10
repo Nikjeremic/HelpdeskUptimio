@@ -73,6 +73,19 @@ const NotificationPanelContent: React.FC = () => {
     // Navigate to related resource
     if (notification.relatedTicket) {
       navigate(`/tickets/${notification.relatedTicket._id || notification.relatedTicket}`);
+    } else if (notification.relatedProject) {
+      const projectId = notification.relatedProject._id || notification.relatedProject;
+      const taskId = notification.relatedTask?._id || notification.relatedTask;
+      navigate(taskId ? `/projects/${projectId}?task=${taskId}` : `/projects/${projectId}`);
+    } else if (notification.relatedInvoice) {
+      const invoiceId = notification.relatedInvoice._id || notification.relatedInvoice;
+      navigate(`/invoice/${invoiceId}`);
+    } else if (notification.relatedDeal) {
+      navigate('/deals');
+    } else if (notification.type === 'DEAL_DELETED') {
+      navigate('/deals');
+    } else if (notification.type === 'INVOICE_CREATED' || notification.type === 'INVOICE_PAID') {
+      navigate('/invoices');
     } else if (notification.relatedUser) {
       navigate('/users');
     }
@@ -91,7 +104,12 @@ const NotificationPanelContent: React.FC = () => {
       'USER_CREATED': '👤',
       'USER_UPDATED': '👤',
       'MESSAGE_RECEIVED': '💬',
-      'APPROVAL_NEEDED': '⏳'
+      'APPROVAL_NEEDED': '⏳',
+      'DEAL_CREATED': '📄',
+      'DEAL_UPDATED': '📄',
+      'DEAL_DELETED': '📄',
+      'INVOICE_CREATED': '🧾',
+      'INVOICE_PAID': '✅'
     };
     return icons[type] || '🔔';
   };

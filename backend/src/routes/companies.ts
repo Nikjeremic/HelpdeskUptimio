@@ -11,7 +11,11 @@ import {
   updateCompanyIcon,
   removeCompanyIcon,
   exportCompanyTickets,
-  importCompanyTicketsHandler
+  importCompanyTicketsHandler,
+  getCompanyProjectStats,
+  exportCompanyProjects,
+  importCompanyProjectsHandler,
+  deleteCompanyProjects
 } from '../controllers/companyController';
 import { protect, authorize } from '../middleware/auth';
 import { UserRole } from '../types';
@@ -41,6 +45,10 @@ router.delete('/:id/icon', authorize(UserRole.SUPER_ADMIN, UserRole.CLIENT_ADMIN
 
 router.get('/:id/tickets/export', authorize(UserRole.SUPER_ADMIN, UserRole.CLIENT_ADMIN), exportCompanyTickets);
 router.post('/:id/tickets/import', authorize(UserRole.SUPER_ADMIN, UserRole.CLIENT_ADMIN), importCompanyTicketsHandler);
+router.get('/:id/projects/stats', authorize(UserRole.SUPER_ADMIN), getCompanyProjectStats);
+router.get('/:id/projects/export', authorize(UserRole.SUPER_ADMIN), exportCompanyProjects);
+router.post('/:id/projects/import', authorize(UserRole.SUPER_ADMIN), importCompanyProjectsHandler);
+router.delete('/:id/projects', authorize(UserRole.SUPER_ADMIN), deleteCompanyProjects);
 
 // Delete company (only super admins)
 router.delete('/:id', authorize(UserRole.SUPER_ADMIN), deleteCompany);

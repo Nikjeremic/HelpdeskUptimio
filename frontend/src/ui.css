@@ -78,6 +78,47 @@
   box-shadow: none !important;
 }
 
+.p-button.p-button-outlined:not(.p-button-danger):not(.p-button-warning) {
+  background: #fff !important;
+  border: 2px solid #e5e7eb !important;
+  color: #374151 !important;
+}
+
+.p-button.p-button-outlined:not(.p-button-danger):not(.p-button-warning) .p-button-label,
+.p-button.p-button-outlined:not(.p-button-danger):not(.p-button-warning) .p-button-icon {
+  color: inherit !important;
+}
+
+.p-button.p-button-outlined:not(.p-button-danger):not(.p-button-warning):hover {
+  background: #f3f4f6 !important;
+  border-color: #d1d5db !important;
+  color: #111827 !important;
+}
+
+.p-button.p-button-text:not(.p-button-danger):not(.p-button-warning) {
+  background: transparent !important;
+  border-color: transparent !important;
+  color: #374151 !important;
+}
+
+.p-button.p-button-text:not(.p-button-danger):not(.p-button-warning) .p-button-label,
+.p-button.p-button-text:not(.p-button-danger):not(.p-button-warning) .p-button-icon {
+  color: inherit !important;
+}
+
+.p-button.p-button-text.p-button-danger,
+.p-button.p-button-outlined.p-button-danger {
+  color: #dc2626 !important;
+  background: transparent !important;
+}
+
+.p-button.p-button-text.p-button-danger .p-button-label,
+.p-button.p-button-text.p-button-danger .p-button-icon,
+.p-button.p-button-outlined.p-button-danger .p-button-label,
+.p-button.p-button-outlined.p-button-danger .p-button-icon {
+  color: inherit !important;
+}
+
 .p-button.p-button-text:hover,
 .p-button.p-button-outlined:hover {
   transform: translateY(-1px);

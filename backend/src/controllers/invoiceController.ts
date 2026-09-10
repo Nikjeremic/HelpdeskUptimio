@@ -13,6 +13,13 @@ import {
   sendInvoiceReminderEmail,
   sendPaymentConfirmationEmail
 } from '../utils/invoiceEmail';
+import {
+  PROJECTS_MONTHLY_FEE,
+  resolveProjectsMonthlyFee
+} from '../utils/projectsBilling';
+import { resolveDealsForInvoice } from '../utils/dealsBilling';
+import { resolveHourItemsForCompany } from '../utils/supportDealHours';
+import { notifyInvoiceChange } from '../utils/notificationService';
 
 const ALLOWED_PAYMENT_METHODS = [
   'Payoneer',
@@ -58,9 +65,6 @@ const getOwnerCompany = async () => {
   }
   return owner;
 };
-
-const roundHours = (seconds: number): number =>
-  Math.round((seconds / 3600) * 100) / 100;
 
 export const getIssuerProfile = async (req: any, res: Response) => {
   try {
@@ -221,6 +225,13 @@ export const createInvoice = async (req: any, res: Response) => {
     const payload = await buildInvoicePayload(req, 'MANUAL');
     const invoice = await Invoice.create(payload);
     sendInvoiceCreatedEmail(invoice.clientEmail, String(invoice._id), invoice.clientName);
+    notifyInvoiceChange({
+      companyId: invoice.clientCompany ? String(invoice.clientCompany) : undefined,
+      invoiceId: String(invoice._id),
+      invoiceLabel: invoice.invoiceNumberStr || 'invoice',
+      actorId: String(req.user._id),
+      action: 'created'
+    }).catch(() => undefined);
     res.status(201).json({ success: true, data: invoice });
   } catch (error: any) {
     res.status(error.status || 500).json({ message: error.message || 'Error creating invoice' });
@@ -252,6 +263,31 @@ const unbilledEntriesForCompany = async (companyId: string, from?: string, to?: 
   return { tickets, entries };
 };
 
+const withAddonItems = async (
+  company: any,
+  items: Array<{ code?: string; description: string; quantity: number; unitPrice: number; amount?: number }>
+) => {
+  const projectsFee = await resolveProjectsMonthlyFee(company);
+  const deals = await resolveDealsForInvoice(String(company._id), { autoOnly: true });
+  const nextItems = [...items];
+  if (projectsFee.item) {
+    nextItems.push({
+      ...projectsFee.item,
+      amount: PROJECTS_MONTHLY_FEE
+    });
+  }
+  for (const item of deals.items) {
+    nextItems.push({
+      ...item,
+      amount: Math.round(item.quantity * item.unitPrice * 100) / 100
+    });
+  }
+  const amount = Math.round(
+    nextItems.reduce((sum, item) => sum + (Number(item.quantity) || 0) * (Number(item.unitPrice) || 0), 0) * 100
+  ) / 100;
+  return { items: nextItems, amount, projectsFee, deals };
+};
+
 export const previewHoursInvoice = async (req: any, res: Response) => {
   try {
     if (!canManageInvoices(req.user)) {
@@ -268,51 +304,48 @@ export const previewHoursInvoice = async (req: any, res: Response) => {
       return res.status(404).json({ message: 'Company not found' });
     }
 
-    const hourlyRate = Number(company.billing?.hourlyRate || 0);
     const { entries } = await unbilledEntriesForCompany(
       companyId,
       req.query.from as string | undefined,
       req.query.to as string | undefined
     );
 
-    const byTicket = new Map<string, { ticketNumber: string; title: string; seconds: number }>();
-    for (const entry of entries) {
-      const ticket: any = entry.ticket;
-      if (!ticket?._id) continue;
-      const key = String(ticket._id);
-      const current = byTicket.get(key) || {
-        ticketNumber: ticket.ticketNumber,
-        title: ticket.title,
-        seconds: 0
-      };
-      current.seconds += entry.durationSeconds || 0;
-      byTicket.set(key, current);
-    }
+    const hours = await resolveHourItemsForCompany(company, entries);
+    const hourItems = hours.items;
+    const { items, amount, projectsFee, deals } = await withAddonItems(
+      company,
+      hourItems.map((row) => ({
+        ...row,
+        amount: Math.round(row.quantity * row.unitPrice * 100) / 100
+      }))
+    );
 
-    const items = Array.from(byTicket.values()).map((row) => {
-      const hours = roundHours(row.seconds);
-      return {
-        description: `${row.ticketNumber}: ${row.title}`,
-        quantity: hours,
-        unitPrice: hourlyRate,
-        amount: Math.round(hours * hourlyRate * 100) / 100
-      };
-    });
-
-    const totalHours = roundHours(entries.reduce((sum, entry) => sum + (entry.durationSeconds || 0), 0));
-    const amount = Math.round(totalHours * hourlyRate * 100) / 100;
+    const totalHours = entries.reduce((sum, entry) => sum + (entry.durationSeconds || 0), 0);
 
     res.status(200).json({
       success: true,
       data: {
         company: clientSnapshotFromCompany(company),
-        hourlyRate,
+        hourlyRate: hours.hourlyRate,
         currency: company.billing?.currency || 'USD',
         entryCount: entries.length,
-        totalHours,
+        totalHours: Math.round((totalHours / 3600) * 100) / 100,
+        billedHours: hours.billedHours,
         amount,
         items,
-        missingRate: hourlyRate <= 0
+        missingRate: hours.missingRate,
+        missingRateReason: hours.missingRateReason,
+        support: hours.support,
+        projectsFee: {
+          eligible: projectsFee.eligible,
+          included: Boolean(projectsFee.item),
+          alreadyBilled: projectsFee.alreadyBilled,
+          amount: PROJECTS_MONTHLY_FEE
+        },
+        deals: {
+          included: deals.items.length,
+          skipped: deals.skipped
+        }
       }
     });
   } catch (error: any) {
@@ -336,48 +369,42 @@ export const createInvoiceFromHours = async (req: any, res: Response) => {
       return res.status(404).json({ message: 'Company not found' });
     }
 
-    const hourlyRate = Number(company.billing?.hourlyRate || 0);
-    if (hourlyRate <= 0) {
-      return res.status(400).json({ message: 'Set an hourly rate on this company before generating from hours' });
-    }
-
     const { entries } = await unbilledEntriesForCompany(companyId, from, to);
-    if (entries.length === 0) {
-      return res.status(400).json({ message: 'No unbilled hours for this company in the selected period' });
+    const hours = await resolveHourItemsForCompany(company, entries);
+    const hourItems = hours.items;
+    const { items, amount, projectsFee, deals } = await withAddonItems(company, hourItems);
+
+    if (hours.missingRate) {
+      return res.status(400).json({ message: hours.missingRateReason || 'Hourly rate is missing' });
+    }
+    if (items.length === 0) {
+      return res.status(400).json({
+        message: (projectsFee.eligible && projectsFee.alreadyBilled) || deals.skipped
+          ? 'No unbilled hours, and this month’s add-ons were already invoiced'
+          : 'No unbilled hours or deals for this company in the selected period'
+      });
     }
 
-    const byTicket = new Map<string, { ticketNumber: string; title: string; seconds: number }>();
-    for (const entry of entries) {
-      const ticket: any = entry.ticket;
-      if (!ticket?._id) continue;
-      const key = String(ticket._id);
-      const current = byTicket.get(key) || {
-        ticketNumber: ticket.ticketNumber,
-        title: ticket.title,
-        seconds: 0
-      };
-      current.seconds += entry.durationSeconds || 0;
-      byTicket.set(key, current);
-    }
-
-    const items = Array.from(byTicket.values()).map((row) => ({
-      description: `${row.ticketNumber}: ${row.title}`,
-      quantity: roundHours(row.seconds),
-      unitPrice: hourlyRate
-    }));
-
-    const amount = items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0);
     const owner = await getOwnerCompany();
     const { invoiceNumber, invoiceNumberStr } = await nextInvoiceNumber();
+    const hasHourItems = hourItems.length > 0;
+    const fallbackDescription = hasHourItems
+      ? `Support hours through ${new Date().toLocaleDateString('en-US')}`
+      : (projectsFee.item ? 'Uptimio Projects — monthly' : 'Agreed deals');
 
     const invoice = await Invoice.create({
       ...issuerSnapshotFromCompany(owner),
       ...clientSnapshotFromCompany(company),
-      items,
-      amount: Math.round(amount * 100) / 100,
+      items: items.map((item) => ({
+        code: item.code || '',
+        description: item.description,
+        quantity: item.quantity,
+        unitPrice: item.unitPrice
+      })),
+      amount,
       currency: company.billing?.currency || 'USD',
       notes: notes || '',
-      description: description || `Support hours through ${new Date().toLocaleDateString('en-US')}`,
+      description: description || fallbackDescription,
       dueDate: dueDate || new Date(Date.now() + 14 * 24 * 60 * 60 * 1000),
       reminderEnabled: !!reminderEnabled,
       reminderIntervalDays: reminderEnabled ? 1 : 7,
@@ -389,12 +416,21 @@ export const createInvoiceFromHours = async (req: any, res: Response) => {
       createdBy: req.user._id
     });
 
-    await TimeEntry.updateMany(
-      { _id: { $in: entries.map((entry) => entry._id) } },
-      { $set: { invoice: invoice._id } }
-    );
+    if (entries.length > 0) {
+      await TimeEntry.updateMany(
+        { _id: { $in: entries.map((entry) => entry._id) } },
+        { $set: { invoice: invoice._id } }
+      );
+    }
 
     sendInvoiceCreatedEmail(invoice.clientEmail, String(invoice._id), invoice.clientName);
+    notifyInvoiceChange({
+      companyId: String(company._id),
+      invoiceId: String(invoice._id),
+      invoiceLabel: invoice.invoiceNumberStr || 'invoice',
+      actorId: String(req.user._id),
+      action: 'created'
+    }).catch(() => undefined);
     res.status(201).json({ success: true, data: invoice });
   } catch (error: any) {
     res.status(500).json({ message: error.message || 'Error creating invoice from hours' });
@@ -426,6 +462,13 @@ export const markInvoicePaid = async (req: any, res: Response) => {
     await invoice.save();
 
     sendPaymentConfirmationEmail(invoice.clientEmail, String(invoice._id), invoice.clientName);
+    notifyInvoiceChange({
+      companyId: invoice.clientCompany ? String(invoice.clientCompany) : undefined,
+      invoiceId: String(invoice._id),
+      invoiceLabel: invoice.invoiceNumberStr || 'invoice',
+      actorId: String(req.user._id),
+      action: 'paid'
+    }).catch(() => undefined);
     res.json({ success: true, data: invoice });
   } catch (error: any) {
     if (error?.name === 'CastError') {

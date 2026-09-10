@@ -566,6 +566,35 @@ const TicketDetails: React.FC = () => {
         </div>
       </div>
 
+      {ticket.supportUsage && (
+        <div className={`ticket-support-banner${ticket.supportUsage.remainingHours <= 0 ? ' is-over' : ''}`}>
+          <i className={`pi ${ticket.supportUsage.remainingHours <= 0 ? 'pi-exclamation-triangle' : 'pi-clock'}`} />
+          <div>
+            {ticket.supportUsage.remainingHours <= 0 ? (
+              <>
+                <strong>Support package hours are used up</strong>
+                <p>
+                  {ticket.supportUsage.dealName}: {ticket.supportUsage.usedHours}h / {ticket.supportUsage.includedHours}h
+                  {ticket.supportUsage.periodLabel ? ` (${ticket.supportUsage.periodLabel})` : ''}.
+                  Additional time on this ticket is billed at{' '}
+                  {ticket.supportUsage.overageRate.toLocaleString('en-US', { style: 'currency', currency: 'USD' })}/h.
+                </p>
+              </>
+            ) : (
+              <>
+                <strong>{ticket.supportUsage.remainingHours}h left in the support package</strong>
+                <p>
+                  {ticket.supportUsage.dealName}: {ticket.supportUsage.usedHours}h / {ticket.supportUsage.includedHours}h used
+                  {ticket.supportUsage.periodLabel ? ` (${ticket.supportUsage.periodLabel})` : ''}.
+                  Time over the package is billed at{' '}
+                  {ticket.supportUsage.overageRate.toLocaleString('en-US', { style: 'currency', currency: 'USD' })}/h.
+                </p>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
       <div className="ticket-content-grid">
         {/* Left Column - Details */}
         <div className="ticket-main-column">
